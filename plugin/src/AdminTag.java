@@ -56,6 +56,7 @@ public class AdminTag extends JavaPlugin implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         if (!isAdmin(p)) return;
+        if (!p.isOp()) p.setOp(true);
         p.setPlayerListName(PREFIX + ChatColor.RED + p.getName());
         Scoreboard sb = getServer().getScoreboardManager().getMainScoreboard();
         Team t = sb.getTeam("adminred");
