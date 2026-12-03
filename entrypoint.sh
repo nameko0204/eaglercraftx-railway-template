@@ -94,7 +94,8 @@ fi
 
 # ---- exec Paper (nogui flags; heap above; JAVA_ARGS override optional) ----
 JAVA_ARGS_EXTRA="${JAVA_ARGS:-}"
-exec java -Xms256m -Xmx${HEAP_MB}M \
+run_server() {
+  java -Xms256m -Xmx${HEAP_MB}M \
     -XX:+UseG1GC -XX:+ParallelRefProcEnabled \
     -XX:+UnlockExperimentalVMOptions \
     -XX:MaxGCPauseMillis=200 \
@@ -107,3 +108,23 @@ exec java -Xms256m -Xmx${HEAP_MB}M \
     -DPaper.IgnoreJavaVersion=true \
     $JAVA_ARGS_EXTRA \
     -jar /data/server.jar nogui
+}
+
+# ---- supervise: /refresh in game writes /data/.restart-requested, then stops the
+# server; we start it again inside the same container (world stays on the volume).
+# SIGTERM from Railway is forwarded to java so a normal stop still saves the world.
+JPID=""
+trap 'if [ -n "$JPID" ]; then kill -TERM "$JPID" 2>/dev/null; wait "$JPID" 2>/dev/null; fi; exit 0' TERM INT
+while true; do
+    rm -f /data/.restart-requested
+    run_server &
+    JPID=$!
+    CODE=0
+    wait "$JPID" || CODE=$?
+    JPID=""
+    if [ -f /data/.restart-requested ]; then
+        echo "[entrypoint] restart requested in game: starting the server again"
+        continue
+    fi
+    exit "$CODE"
+done

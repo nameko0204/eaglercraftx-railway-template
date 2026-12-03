@@ -35,6 +35,21 @@ public class AdminTag extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
+        if (cmd.getName().equalsIgnoreCase("refresh")) {
+            Bukkit.broadcastMessage(ChatColor.GREEN + "[system] " + ChatColor.RESET + "サーバーを再起動します。数十秒後にもう一度接続してください。");
+            Bukkit.savePlayers();
+            for (org.bukkit.World w : Bukkit.getWorlds()) w.save();
+            try {
+                new java.io.File("/data/.restart-requested").createNewFile();
+            } catch (java.io.IOException ex) {
+                sender.sendMessage(ChatColor.RED + "再起動の準備に失敗しました: " + ex.getMessage());
+                return true;
+            }
+            Bukkit.getScheduler().runTaskLater(this, new Runnable() {
+                public void run() { Bukkit.shutdown(); }
+            }, 40L);
+            return true;
+        }
         if (!cmd.getName().equalsIgnoreCase("system")) return false;
         if (args.length == 0) return false;
         String msg = String.join(" ", args);

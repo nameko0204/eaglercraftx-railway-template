@@ -7,6 +7,12 @@ commands:
     description: Send a chat message as [system]
     usage: /system <message>
     permission: admintag.system
+  refresh:
+    description: Restart the server (saves the world first)
+    usage: /refresh
+    permission: admintag.refresh
 permissions:
+  admintag.refresh:
+    default: op
   admintag.system:
     default: op
