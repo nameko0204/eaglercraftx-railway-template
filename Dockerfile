@@ -46,6 +46,13 @@ RUN mkdir -p /build/seed/plugins && cd /build/seed \
          -DPaper.IgnoreJavaVersion=true -Dcom.mojang.eula.agree=true -jar server.jar nogui || true ) \
     && echo "[build] seed boot complete" && ls -la /build/seed /build/seed/plugins
 
+# 3b) Compile the AdminTag plugin against the patched Paper jar
+COPY plugin/ /build/plugin/
+RUN mkdir -p /build/plugin/out && cd /build/plugin \
+    && javac --release 8 -cp /build/patchwork/paper-1.12.2-patched.jar -d out src/AdminTag.java \
+    && cp plugin.yml out/ && jar cf /build/AdminTag.jar -C out . \
+    && cp /build/AdminTag.jar /build/seed/plugins/AdminTag.jar
+
 # 4) Patch the generated configs: disable every boot-time network fetch
 COPY patches/ /build/patches/
 RUN bash /build/patches/apply.sh /build/seed \
@@ -59,6 +66,7 @@ ENV TZ=Etc/UTC
 
 # Seed directory: pre-patched server.jar + verified plugin jars + generated configs
 COPY --from=build /build/seed /opt/seed
+COPY --from=build /build/AdminTag.jar /opt/AdminTag.jar
 COPY eaglerweb-root/index.html /opt/seed/plugins/EaglerWeb/web/index.html
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh

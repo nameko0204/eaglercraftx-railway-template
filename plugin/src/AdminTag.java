@@ -1,0 +1,55 @@
+import org.bukkit.ChatColor;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.Team;
+
+import java.util.HashSet;
+import java.util.Set;
+
+/** Red "[admin]" prefix and red name for players listed in ADMIN_PLAYERS (comma separated). */
+public class AdminTag extends JavaPlugin implements Listener {
+    private final Set<String> admins = new HashSet<>();
+    private static final String PREFIX = ChatColor.RED + "[admin] ";
+
+    @Override
+    public void onEnable() {
+        String env = System.getenv("ADMIN_PLAYERS");
+        if (env == null || env.trim().isEmpty()) env = "A_";
+        if (env != null) {
+            for (String n : env.split(",")) {
+                if (!n.trim().isEmpty()) admins.add(n.trim().toLowerCase());
+            }
+        }
+        getServer().getPluginManager().registerEvents(this, this);
+        getLogger().info("AdminTag: admins = " + admins);
+    }
+
+    private boolean isAdmin(Player p) {
+        return admins.contains(p.getName().toLowerCase());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onChat(AsyncPlayerChatEvent e) {
+        if (!isAdmin(e.getPlayer())) return;
+        e.setFormat(PREFIX + ChatColor.RED + "%1$s" + ChatColor.RESET + ": %2$s");
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        if (!isAdmin(p)) return;
+        p.setPlayerListName(PREFIX + ChatColor.RED + p.getName());
+        Scoreboard sb = getServer().getScoreboardManager().getMainScoreboard();
+        Team t = sb.getTeam("adminred");
+        if (t == null) t = sb.registerNewTeam("adminred");
+        t.setPrefix(PREFIX);
+        t.setColor(ChatColor.RED);
+        t.addEntry(p.getName());
+    }
+}

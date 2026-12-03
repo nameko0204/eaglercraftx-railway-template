@@ -19,6 +19,9 @@ else
     echo "[entrypoint] seed already present: keeping existing world, plugins, and configs"
 fi
 
+# ---- always refresh our own plugin (existing volumes never re-seed) ----
+mkdir -p /data/plugins && cp /opt/AdminTag.jar /data/plugins/AdminTag.jar
+
 # ---- cgroup-aware heap ----
 read_mem_max() {
     # cgroup v2, then v1; "max" (v2) and 9223372036854775807 (v1) mean unlimited
