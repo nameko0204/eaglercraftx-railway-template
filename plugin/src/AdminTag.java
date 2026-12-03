@@ -38,7 +38,7 @@ public class AdminTag extends JavaPlugin implements Listener {
         if (!cmd.getName().equalsIgnoreCase("system")) return false;
         if (args.length == 0) return false;
         String msg = String.join(" ", args);
-        Bukkit.broadcastMessage(ChatColor.RED + "[system] " + ChatColor.RESET + msg);
+        Bukkit.broadcastMessage(ChatColor.GREEN + "[system] " + ChatColor.RESET + msg);
         return true;
     }
 
