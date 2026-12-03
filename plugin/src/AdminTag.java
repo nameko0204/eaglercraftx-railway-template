@@ -1,4 +1,7 @@
 import org.bukkit.ChatColor;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -28,6 +31,15 @@ public class AdminTag extends JavaPlugin implements Listener {
         }
         getServer().getPluginManager().registerEvents(this, this);
         getLogger().info("AdminTag: admins = " + admins);
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
+        if (!cmd.getName().equalsIgnoreCase("system")) return false;
+        if (args.length == 0) return false;
+        String msg = String.join(" ", args);
+        Bukkit.broadcastMessage(ChatColor.RED + "[system] " + ChatColor.RESET + msg);
+        return true;
     }
 
     private boolean isAdmin(Player p) {

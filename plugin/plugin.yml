@@ -2,3 +2,11 @@ name: AdminTag
 main: AdminTag
 version: 1.0
 api-version: 1.12
+commands:
+  system:
+    description: Send a chat message as [system]
+    usage: /system <message>
+    permission: admintag.system
+permissions:
+  admintag.system:
+    default: op
