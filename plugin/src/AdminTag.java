@@ -23,7 +23,7 @@ public class AdminTag extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         String env = System.getenv("ADMIN_PLAYERS");
-        if (env == null || env.trim().isEmpty()) env = "A_";
+        if (env == null || env.trim().isEmpty()) env = "A__";
         if (env != null) {
             for (String n : env.split(",")) {
                 if (!n.trim().isEmpty()) admins.add(n.trim().toLowerCase());
