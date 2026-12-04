@@ -7,6 +7,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scoreboard.Scoreboard;
@@ -87,6 +88,22 @@ public class AdminTag extends JavaPlugin implements Listener {
             sender.sendMessage(ChatColor.GREEN + args[0] + " のBANを解除しました");
             return true;
         }
+        if (cmd.getName().equalsIgnoreCase("lock")) {
+            try { LOCK_FILE.createNewFile(); } catch (java.io.IOException ex) {
+                sender.sendMessage(ChatColor.RED + "ロックに失敗しました: " + ex.getMessage());
+                return true;
+            }
+            for (Player pl : Bukkit.getOnlinePlayers()) {
+                if (!isAdmin(pl)) pl.kickPlayer("サーバーはロックされています");
+            }
+            sender.sendMessage(ChatColor.GREEN + "[system] サーバーをロックしました。admin以外は入れません。");
+            return true;
+        }
+        if (cmd.getName().equalsIgnoreCase("unlock")) {
+            LOCK_FILE.delete();
+            sender.sendMessage(ChatColor.GREEN + "[system] ロックを解除しました。");
+            return true;
+        }
         if (!cmd.getName().equalsIgnoreCase("system")) return false;
         if (args.length == 0) return false;
         String msg = String.join(" ", args);
@@ -109,6 +126,15 @@ public class AdminTag extends JavaPlugin implements Listener {
             case 'w': return n * 604800000L;
             default: return 0;
         }
+    }
+
+    private static final java.io.File LOCK_FILE = new java.io.File("/data/.server-locked");
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onLogin(PlayerLoginEvent e) {
+        if (!LOCK_FILE.exists()) return;
+        if (admins.contains(e.getPlayer().getName().toLowerCase())) return;
+        e.disallow(PlayerLoginEvent.Result.KICK_OTHER, "サーバーはロックされています");
     }
 
     private boolean isAdmin(Player p) {
@@ -137,6 +163,7 @@ public class AdminTag extends JavaPlugin implements Listener {
         p.addAttachment(this, "admintag.system", true);
         p.addAttachment(this, "admintag.refresh", true);
         p.addAttachment(this, "admintag.ban", true);
+        p.addAttachment(this, "admintag.lock", true);
         p.setPlayerListName(PREFIX + ChatColor.RED + p.getName());
         Scoreboard sb = getServer().getScoreboardManager().getMainScoreboard();
         Team t = sb.getTeam("adminred");
