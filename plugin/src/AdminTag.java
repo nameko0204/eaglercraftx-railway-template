@@ -56,11 +56,59 @@ public class AdminTag extends JavaPlugin implements Listener {
             }, 40L);
             return true;
         }
+        if (cmd.getName().equalsIgnoreCase("tempban")) {
+            if (args.length == 0) return false;
+            String target = args[0];
+            java.util.Date expires = null;
+            int reasonFrom = 1;
+            String human = "無期限";
+            if (args.length > 1) {
+                long ms = parseDuration(args[1]);
+                if (ms > 0) {
+                    expires = new java.util.Date(System.currentTimeMillis() + ms);
+                    human = args[1];
+                    reasonFrom = 2;
+                } else if (args[1].equalsIgnoreCase("perm")) {
+                    reasonFrom = 2;
+                }
+            }
+            String reason = args.length > reasonFrom
+                ? String.join(" ", java.util.Arrays.copyOfRange(args, reasonFrom, args.length))
+                : "BANされました";
+            Bukkit.getBanList(org.bukkit.BanList.Type.NAME).addBan(target, reason, expires, sender.getName());
+            Player online = Bukkit.getPlayerExact(target);
+            if (online != null) online.kickPlayer(reason + " (" + human + ")");
+            Bukkit.broadcastMessage(ChatColor.GREEN + "[system] " + ChatColor.RESET + target + " をBANしました (" + human + ")");
+            return true;
+        }
+        if (cmd.getName().equalsIgnoreCase("untempban")) {
+            if (args.length == 0) return false;
+            Bukkit.getBanList(org.bukkit.BanList.Type.NAME).pardon(args[0]);
+            sender.sendMessage(ChatColor.GREEN + args[0] + " のBANを解除しました");
+            return true;
+        }
         if (!cmd.getName().equalsIgnoreCase("system")) return false;
         if (args.length == 0) return false;
         String msg = String.join(" ", args);
         Bukkit.broadcastMessage(ChatColor.GREEN + "[system] " + ChatColor.RESET + msg);
         return true;
+    }
+
+    /** 30s, 10m, 2h, 1d, 1w -> milliseconds; 0 if not a duration. */
+    private static long parseDuration(String t) {
+        if (t.length() < 2) return 0;
+        char u = Character.toLowerCase(t.charAt(t.length() - 1));
+        long n;
+        try { n = Long.parseLong(t.substring(0, t.length() - 1)); } catch (NumberFormatException e) { return 0; }
+        if (n <= 0) return 0;
+        switch (u) {
+            case 's': return n * 1000L;
+            case 'm': return n * 60000L;
+            case 'h': return n * 3600000L;
+            case 'd': return n * 86400000L;
+            case 'w': return n * 604800000L;
+            default: return 0;
+        }
     }
 
     private boolean isAdmin(Player p) {
@@ -85,7 +133,10 @@ public class AdminTag extends JavaPlugin implements Listener {
             }, 20L);
         }
         if (!isAdmin(p)) return;
-        if (!p.isOp()) p.setOp(true);
+        if (p.isOp()) p.setOp(false);
+        p.addAttachment(this, "admintag.system", true);
+        p.addAttachment(this, "admintag.refresh", true);
+        p.addAttachment(this, "admintag.ban", true);
         p.setPlayerListName(PREFIX + ChatColor.RED + p.getName());
         Scoreboard sb = getServer().getScoreboardManager().getMainScoreboard();
         Team t = sb.getTeam("adminred");
