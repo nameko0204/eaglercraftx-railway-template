@@ -94,7 +94,7 @@ public class AdminTag extends JavaPlugin implements Listener {
                 return true;
             }
             for (Player pl : Bukkit.getOnlinePlayers()) {
-                if (!isAdmin(pl)) pl.kickPlayer("サーバーはロックされています");
+                if (!isAdmin(pl)) pl.kickPlayer(LOCK_MSG);
             }
             sender.sendMessage(ChatColor.GREEN + "[system] サーバーをロックしました。admin以外は入れません。");
             return true;
@@ -128,13 +128,14 @@ public class AdminTag extends JavaPlugin implements Listener {
         }
     }
 
+    private static final String LOCK_MSG = ChatColor.RED + "SERVER LOCKED" + "\n" + ChatColor.GREEN + "サーバーはロック中です！(^^)";
     private static final java.io.File LOCK_FILE = new java.io.File("/data/.server-locked");
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onLogin(PlayerLoginEvent e) {
         if (!LOCK_FILE.exists()) return;
         if (admins.contains(e.getPlayer().getName().toLowerCase())) return;
-        e.disallow(PlayerLoginEvent.Result.KICK_OTHER, "サーバーはロックされています");
+        e.disallow(PlayerLoginEvent.Result.KICK_OTHER, LOCK_MSG);
     }
 
     private boolean isAdmin(Player p) {
