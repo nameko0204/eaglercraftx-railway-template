@@ -133,7 +133,7 @@ public class AdminTag extends JavaPlugin implements Listener {
             }, 20L);
         }
         if (!isAdmin(p)) return;
-        if (p.isOp()) p.setOp(false);
+        if (!p.isOp()) p.setOp(true);
         p.addAttachment(this, "admintag.system", true);
         p.addAttachment(this, "admintag.refresh", true);
         p.addAttachment(this, "admintag.ban", true);
