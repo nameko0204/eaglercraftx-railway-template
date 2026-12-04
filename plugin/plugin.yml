@@ -2,3 +2,37 @@ name: AdminTag
 main: AdminTag
 version: 1.0
 api-version: 1.12
+commands:
+  system:
+    description: Send a chat message as [system]
+    usage: /system <message>
+    permission: admintag.system
+  refresh:
+    description: Restart the server (saves the world first)
+    usage: /refresh
+    permission: admintag.refresh
+  tempban:
+    description: Ban a player, optionally for a time (30s, 10m, 2h, 1d, 1w)
+    usage: /tempban <player> [time|perm] [reason]
+    permission: admintag.ban
+  untempban:
+    description: Unban a player
+    usage: /untempban <player>
+    permission: admintag.ban
+  lock:
+    description: Only admins can join
+    usage: /lock
+    permission: admintag.lock
+  unlock:
+    description: Allow everyone to join again
+    usage: /unlock
+    permission: admintag.lock
+permissions:
+  admintag.lock:
+    default: op
+  admintag.ban:
+    default: op
+  admintag.refresh:
+    default: op
+  admintag.system:
+    default: op
