@@ -19,6 +19,54 @@ else
     echo "[entrypoint] seed already present: keeping existing world, plugins, and configs"
 fi
 
+# ---- one-shot restore from a backup zip (set RESTORE_BACKUP_URL; runs once per URL) ----
+# Current worlds are moved aside (never deleted) to <name>.pre-restore-<time>.
+restore_backup() {
+    URL="$1"
+    TS=$(date +%Y%m%d-%H%M%S)
+    W=/tmp/restore
+    rm -rf "$W" && mkdir -p "$W" || return 1
+    echo "[restore] downloading backup"
+    curl -fsSL --retry 3 --max-time 900 -o "$W/b.zip" "$URL" || return 1
+    echo "[restore] extracting worlds and player data"
+    unzip -q -o "$W/b.zip" '*/world/*' '*/world_nether/*' '*/world_the_end/*' \
+        '*/plugins/AuthMe/authme.db' '*/usercache.json' '*/banned-players.json' '*/banned-ips.json' \
+        -d "$W/x" || return 1
+    ROOT=$(dirname "$(find "$W/x" -type f -path '*/world/level.dat' | head -n1)")
+    ROOT=$(dirname "$ROOT")
+    [ -d "$ROOT/world" ] || { echo "[restore] no world/ in backup"; return 1; }
+    for d in world world_nether world_the_end; do
+        [ -d "$ROOT/$d" ] || continue
+        [ -d "/data/$d" ] && mv "/data/$d" "/data/$d.pre-restore-$TS"
+        mv "$ROOT/$d" "/data/$d"
+        echo "[restore] restored $d"
+    done
+    for f in plugins/AuthMe/authme.db usercache.json banned-players.json banned-ips.json; do
+        if [ -f "$ROOT/$f" ]; then
+            mkdir -p "/data/$(dirname "$f")"
+            [ -f "/data/$f" ] && cp "/data/$f" "/data/$f.pre-restore-$TS"
+            cp "$ROOT/$f" "/data/$f"
+            echo "[restore] restored $f"
+        fi
+    done
+    rm -rf "$W"
+}
+
+if [ -n "${RESTORE_BACKUP_URL:-}" ]; then
+    MARK="/data/.restored-$(printf '%s' "$RESTORE_BACKUP_URL" | cksum | cut -d' ' -f1)"
+    if [ ! -f "$MARK" ]; then
+        if restore_backup "$RESTORE_BACKUP_URL"; then
+            touch "$MARK"
+            echo "[restore] done"
+        else
+            echo "[restore] FAILED - starting with the existing data (nothing was deleted)"
+            rm -rf /tmp/restore
+        fi
+    else
+        echo "[restore] this backup was already restored: skipping"
+    fi
+fi
+
 # ---- always refresh our own plugin (existing volumes never re-seed) ----
 mkdir -p /data/plugins && cp /opt/AdminTag.jar /data/plugins/AdminTag.jar
 

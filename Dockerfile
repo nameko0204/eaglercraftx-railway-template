@@ -70,7 +70,9 @@ COPY --from=build /build/AdminTag.jar /opt/AdminTag.jar
 COPY eaglerweb-root/index.html /opt/seed/plugins/EaglerWeb/web/index.html
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh && mkdir -p /data
+RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && chmod +x /usr/local/bin/entrypoint.sh && mkdir -p /data
 
 WORKDIR /data
 EXPOSE 8080
