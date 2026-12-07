@@ -25,7 +25,8 @@ public class DiscordBridge implements WebSocket.Listener {
 
     private final JavaPlugin plugin;
     private final String token;
-    private final String channelId;
+    private final String channelId;      // commands and their results
+    private final String chatChannelId;  // game chat, join/leave, Discord -> game
     private final HttpClient http = HttpClient.newHttpClient();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
     private final StringBuilder buffer = new StringBuilder();
@@ -40,6 +41,8 @@ public class DiscordBridge implements WebSocket.Listener {
         this.plugin = plugin;
         this.token = token;
         this.channelId = channelId;
+        String cc = System.getenv("DISCORD_CHAT_CHANNEL_ID");
+        this.chatChannelId = (cc == null || cc.trim().isEmpty()) ? channelId : cc.trim();
         String ids = System.getenv("DISCORD_ADMIN_IDS");
         if (ids == null || ids.trim().isEmpty()) ids = "992828767170998354";
         for (String id : ids.split(",")) if (!id.trim().isEmpty()) commandUsers.add(id.trim());
@@ -75,14 +78,18 @@ public class DiscordBridge implements WebSocket.Listener {
     }
 
     // ---- game -> Discord ----
-    public void send(String text) {
+    public void send(String text) { sendTo(channelId, text); }
+
+    public void sendChat(String text) { sendTo(chatChannelId, text); }
+
+    private void sendTo(String channel, String text) {
         if (stopped || text == null || text.isEmpty()) return;
         JsonObject body = new JsonObject();
         body.addProperty("content", text.length() > 1900 ? text.substring(0, 1900) : text);
         JsonObject allowed = new JsonObject();
         allowed.add("parse", new com.google.gson.JsonArray());
         body.add("allowed_mentions", allowed);
-        HttpRequest req = HttpRequest.newBuilder(URI.create("https://discord.com/api/v10/channels/" + channelId + "/messages"))
+        HttpRequest req = HttpRequest.newBuilder(URI.create("https://discord.com/api/v10/channels/" + channel + "/messages"))
             .header("Authorization", "Bot " + token)
             .header("Content-Type", "application/json")
             .header("User-Agent", "DiscordBot (AdminTag, 1.0)")
@@ -145,16 +152,18 @@ public class DiscordBridge implements WebSocket.Listener {
                 botId = d.getAsJsonObject("user").get("id").getAsString();
                 plugin.getLogger().info("Discord bridge connected as " + d.getAsJsonObject("user").get("username").getAsString());
             } else if (t.equals("MESSAGE_CREATE")) {
-                if (!channelId.equals(d.get("channel_id").getAsString())) return;
+                final String chan = d.get("channel_id").getAsString();
+                if (!channelId.equals(chan) && !chatChannelId.equals(chan)) return;
                 JsonObject author = d.getAsJsonObject("author");
                 if (author.has("bot") && author.get("bot").getAsBoolean()) return;
                 if (botId != null && botId.equals(author.get("id").getAsString())) return;
                 String authorId = author.get("id").getAsString();
                 String raw = d.get("content").getAsString().trim();
                 if (raw.startsWith("!")) {
-                    runCommand(authorId, raw.substring(1).trim());
+                    runCommand(chan, authorId, raw.substring(1).trim());
                     return;
                 }
+                if (!chatChannelId.equals(chan)) return; // only the chat channel is relayed into the game
                 String name = author.get("username").getAsString();
                 if (d.has("member") && !d.get("member").isJsonNull()) {
                     JsonObject m = d.getAsJsonObject("member");
@@ -171,16 +180,16 @@ public class DiscordBridge implements WebSocket.Listener {
     }
 
     /** Runs a console command for allowed Discord users (!lock, !time set day, ...). */
-    private void runCommand(String userId, String cmd) {
+    private void runCommand(final String chan, String userId, String cmd) {
         if (!commandUsers.contains(userId)) {
-            send(":no_entry: コマンドを実行する権限がありません");
+            sendTo(chan, ":no_entry: コマンドを実行する権限がありません");
             return;
         }
         if (cmd.startsWith("/")) cmd = cmd.substring(1).trim();
         if (cmd.isEmpty()) return;
         String first = cmd.split("\\s+")[0].toLowerCase();
         if (first.equals("stop") || first.equals("restart") || first.equals("reload")) {
-            send(":no_entry: `" + first + "` はここでは使えません。サーバーを再起動するなら `!refresh` を使ってください");
+            sendTo(chan, ":no_entry: `" + first + "` はここでは使えません。サーバーを再起動するなら `!refresh` を使ってください");
             return;
         }
         final String c = cmd;
@@ -217,7 +226,7 @@ public class DiscordBridge implements WebSocket.Listener {
                 if (out.length() > 1500) out = out.substring(0, 1500) + "\n...";
                 String head = result ? ":white_check_mark: 実行しました: `" + c + "`"
                                      : ":x: 実行できませんでした (不明なコマンドか引数の誤り): `" + c + "`";
-                send(out.isEmpty() ? head + "\n(出力なし)" : head + "\n```\n" + out.replace("```", "'''") + "\n```");
+                sendTo(chan, out.isEmpty() ? head + "\n(出力なし)" : head + "\n```\n" + out.replace("```", "'''") + "\n```");
             }, 20L);
         });
     }

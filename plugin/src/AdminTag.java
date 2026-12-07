@@ -43,7 +43,7 @@ public class AdminTag extends JavaPlugin implements Listener {
         if (dt != null && !dt.trim().isEmpty() && dc != null && !dc.trim().isEmpty()) {
             discord = new DiscordBridge(this, dt.trim(), dc.trim());
             discord.start();
-            discord.send(":green_circle: サーバーが起動しました");
+            discord.sendChat(":green_circle: サーバーが起動しました");
         } else {
             getLogger().info("Discord bridge off (DISCORD_BOT_TOKEN / DISCORD_CHANNEL_ID not set)");
         }
@@ -160,12 +160,12 @@ public class AdminTag extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onChatToDiscord(AsyncPlayerChatEvent e) {
-        if (discord != null) discord.send("**" + e.getPlayer().getName() + "**: " + e.getMessage());
+        if (discord != null) discord.sendChat("**" + e.getPlayer().getName() + "**: " + e.getMessage());
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
-        if (discord != null) discord.send(":red_circle: " + e.getPlayer().getName() + " が退出しました");
+        if (discord != null) discord.sendChat(":red_circle: " + e.getPlayer().getName() + " が退出しました");
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -177,7 +177,7 @@ public class AdminTag extends JavaPlugin implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        if (discord != null) discord.send(":green_circle: " + p.getName() + " が参加しました");
+        if (discord != null) discord.sendChat(":green_circle: " + p.getName() + " が参加しました");
         if (noPassword.contains(p.getName().toLowerCase())) {
             final String name = p.getName();
             Bukkit.getScheduler().runTaskLater(this, new Runnable() {
