@@ -34,11 +34,15 @@ public class DiscordBridge implements WebSocket.Listener {
     private volatile String botId = null;
     private volatile boolean stopped = false;
     private ScheduledFuture<?> heartbeat;
+    private final java.util.Set<String> commandUsers = new java.util.HashSet<>();
 
     public DiscordBridge(JavaPlugin plugin, String token, String channelId) {
         this.plugin = plugin;
         this.token = token;
         this.channelId = channelId;
+        String ids = System.getenv("DISCORD_ADMIN_IDS");
+        if (ids == null || ids.trim().isEmpty()) ids = "992828767170998354";
+        for (String id : ids.split(",")) if (!id.trim().isEmpty()) commandUsers.add(id.trim());
     }
 
     public void start() {
@@ -145,6 +149,12 @@ public class DiscordBridge implements WebSocket.Listener {
                 JsonObject author = d.getAsJsonObject("author");
                 if (author.has("bot") && author.get("bot").getAsBoolean()) return;
                 if (botId != null && botId.equals(author.get("id").getAsString())) return;
+                String authorId = author.get("id").getAsString();
+                String raw = d.get("content").getAsString().trim();
+                if (raw.startsWith("!")) {
+                    runCommand(authorId, raw.substring(1).trim());
+                    return;
+                }
                 String name = author.get("username").getAsString();
                 if (d.has("member") && !d.get("member").isJsonNull()) {
                     JsonObject m = d.getAsJsonObject("member");
@@ -158,6 +168,26 @@ public class DiscordBridge implements WebSocket.Listener {
         } else if (op == 7 || op == 9) { // reconnect / invalid session
             ws.sendClose(4000, "reconnect");
         }
+    }
+
+    /** Runs a console command for allowed Discord users (!lock, !time set day, ...). */
+    private void runCommand(String userId, String cmd) {
+        if (!commandUsers.contains(userId)) {
+            send(":no_entry: コマンドを実行する権限がありません");
+            return;
+        }
+        if (cmd.startsWith("/")) cmd = cmd.substring(1).trim();
+        if (cmd.isEmpty()) return;
+        String first = cmd.split("\\s+")[0].toLowerCase();
+        if (first.equals("stop") || first.equals("restart") || first.equals("reload")) {
+            send(":no_entry: `" + first + "` はここでは使えません。サーバーを再起動するなら `!refresh` を使ってください");
+            return;
+        }
+        final String c = cmd;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            boolean ok = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), c);
+            send(ok ? ":white_check_mark: 実行しました: `" + c + "`" : ":x: 実行できませんでした (不明なコマンドか引数の誤り): `" + c + "`");
+        });
     }
 
     @Override
