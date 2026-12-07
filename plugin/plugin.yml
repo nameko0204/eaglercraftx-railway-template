@@ -27,7 +27,17 @@ commands:
     description: Allow everyone to join again
     usage: /unlock
     permission: admintag.lock
+  admin:
+    description: Give or remove the admin tag
+    usage: /admin <add|remove|list> [player]
+    permission: admintag.admin
+  gomu:
+    description: Give or remove the gomu tag
+    usage: /gomu <add|remove|list> [player]
+    permission: admintag.admin
 permissions:
+  admintag.admin:
+    default: op
   admintag.lock:
     default: op
   admintag.ban:

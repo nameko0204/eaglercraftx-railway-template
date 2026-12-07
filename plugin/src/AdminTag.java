@@ -19,7 +19,13 @@ import java.util.Set;
 
 /** Red "[admin]" prefix and red name for players listed in ADMIN_PLAYERS (comma separated). */
 public class AdminTag extends JavaPlugin implements Listener {
-    private final Set<String> admins = new HashSet<>();
+    private final Set<String> admins = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<String, Boolean>());
+    private final Set<String> gomu = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<String, Boolean>());
+    private final Set<String> adminsEnv = new HashSet<>();
+    private final Set<String> gomuEnv = new HashSet<>();
+    private static final java.io.File ADMIN_FILE = new java.io.File("/data/admins.txt");
+    private static final java.io.File GOMU_FILE = new java.io.File("/data/gomu.txt");
+    private static final String GOMU_PREFIX = ChatColor.GOLD + "[gomu] ";
     private DiscordBridge discord;
     private final Set<String> noPassword = new HashSet<>();
     private static final String PREFIX = ChatColor.RED + "[admin] ";
@@ -28,11 +34,19 @@ public class AdminTag extends JavaPlugin implements Listener {
     public void onEnable() {
         String env = System.getenv("ADMIN_PLAYERS");
         if (env == null || env.trim().isEmpty()) env = "A__";
-        if (env != null) {
-            for (String n : env.split(",")) {
-                if (!n.trim().isEmpty()) admins.add(n.trim().toLowerCase());
+        for (String n : env.split(",")) {
+            if (!n.trim().isEmpty()) adminsEnv.add(n.trim().toLowerCase());
+        }
+        String ge = System.getenv("GOMU_PLAYERS");
+        if (ge != null) {
+            for (String n : ge.split(",")) {
+                if (!n.trim().isEmpty()) gomuEnv.add(n.trim().toLowerCase());
             }
         }
+        admins.addAll(adminsEnv);
+        gomu.addAll(gomuEnv);
+        loadList(ADMIN_FILE, admins);
+        loadList(GOMU_FILE, gomu);
         String np = System.getenv("NOPASSWORD_PLAYERS");
         if (np == null || np.trim().isEmpty()) np = "nagasou";
         for (String n : np.split(",")) {
@@ -48,7 +62,7 @@ public class AdminTag extends JavaPlugin implements Listener {
             getLogger().info("Discord bridge off (DISCORD_BOT_TOKEN / DISCORD_CHANNEL_ID not set)");
         }
         getServer().getPluginManager().registerEvents(this, this);
-        getLogger().info("AdminTag: admins = " + admins);
+        getLogger().info("AdminTag: admins = " + admins + ", gomu = " + gomu);
     }
 
     @Override
@@ -66,6 +80,37 @@ public class AdminTag extends JavaPlugin implements Listener {
             Bukkit.getScheduler().runTaskLater(this, new Runnable() {
                 public void run() { Bukkit.shutdown(); }
             }, 40L);
+            return true;
+        }
+        if (cmd.getName().equalsIgnoreCase("admin") || cmd.getName().equalsIgnoreCase("gomu")) {
+            boolean isAdminCmd = cmd.getName().equalsIgnoreCase("admin");
+            Set<String> set = isAdminCmd ? admins : gomu;
+            Set<String> envSet = isAdminCmd ? adminsEnv : gomuEnv;
+            java.io.File file = isAdminCmd ? ADMIN_FILE : GOMU_FILE;
+            String tag = isAdminCmd ? "admin" : "gomu";
+            if (args.length == 0 || args[0].equalsIgnoreCase("list")) {
+                sender.sendMessage(ChatColor.GREEN + "[system] " + tag + ": " + (set.isEmpty() ? "(なし)" : String.join(", ", set)));
+                return true;
+            }
+            if (args.length < 2) return false;
+            String name = args[1].trim().toLowerCase();
+            if (args[0].equalsIgnoreCase("add")) {
+                set.add(name);
+                saveList(file, set, envSet);
+                sender.sendMessage(ChatColor.GREEN + "[system] " + args[1] + " に " + tag + " を付けました");
+            } else if (args[0].equalsIgnoreCase("remove")) {
+                if (envSet.contains(name)) {
+                    sender.sendMessage(ChatColor.RED + args[1] + " は環境変数で指定されているため、ここでは外せません");
+                    return true;
+                }
+                set.remove(name);
+                saveList(file, set, envSet);
+                sender.sendMessage(ChatColor.GREEN + "[system] " + args[1] + " から " + tag + " を外しました");
+            } else {
+                return false;
+            }
+            Player target = Bukkit.getPlayerExact(args[1]);
+            if (target != null) applyTags(target, args[0].equalsIgnoreCase("add") && isAdminCmd);
             return true;
         }
         if (cmd.getName().equalsIgnoreCase("tempban")) {
@@ -160,7 +205,7 @@ public class AdminTag extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onChatToDiscord(AsyncPlayerChatEvent e) {
-        if (discord != null) discord.sendChat("**" + e.getPlayer().getName() + "**: " + e.getMessage());
+        if (discord != null) discord.sendChat("**" + e.getPlayer().getName() + "**: " + ChatColor.stripColor(e.getMessage()));
     }
 
     @EventHandler
@@ -168,10 +213,88 @@ public class AdminTag extends JavaPlugin implements Listener {
         if (discord != null) discord.sendChat(":red_circle: " + e.getPlayer().getName() + " が退出しました");
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
+    private static void loadList(java.io.File f, Set<String> into) {
+        try {
+            if (!f.exists()) return;
+            for (String line : java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+                if (!line.trim().isEmpty()) into.add(line.trim().toLowerCase());
+            }
+        } catch (java.io.IOException ignored) { }
+    }
+
+    /** Writes only the names that did not come from the environment. */
+    private static void saveList(java.io.File f, Set<String> all, Set<String> fromEnv) {
+        try {
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            for (String n : all) if (!fromEnv.contains(n)) lines.add(n);
+            java.nio.file.Files.write(f.toPath(), lines, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException ignored) { }
+    }
+
+    private boolean isGomu(Player p) {
+        return gomu.contains(p.getName().toLowerCase());
+    }
+
+    /** Chat/tab prefix with every tag the player has (admin first, then gomu). */
+    private String prefixFor(Player p) {
+        String s = "";
+        if (isAdmin(p)) s += PREFIX;
+        if (isGomu(p)) s += GOMU_PREFIX;
+        return s;
+    }
+
+    private ChatColor nameColor(Player p) {
+        return isAdmin(p) ? ChatColor.RED : ChatColor.GOLD;
+    }
+
+    /** Applies tab name, nametag team and (for admins) OP and permissions. */
+    private void applyTags(Player p, boolean grantAdmin) {
+        Scoreboard sb = getServer().getScoreboardManager().getMainScoreboard();
+        String teamName = "tg" + Integer.toHexString(p.getName().toLowerCase().hashCode());
+        Team t = sb.getTeam(teamName);
+        if (isAdmin(p)) {
+            if (!p.isOp()) p.setOp(true);
+            p.addAttachment(this, "admintag.system", true);
+            p.addAttachment(this, "admintag.refresh", true);
+            p.addAttachment(this, "admintag.ban", true);
+            p.addAttachment(this, "admintag.lock", true);
+            p.addAttachment(this, "admintag.admin", true);
+        }
+        String prefix = prefixFor(p);
+        if (prefix.isEmpty()) {
+            try { p.setPlayerListName(p.getName()); } catch (Throwable ignored) { }
+            if (t != null) t.unregister();
+            return;
+        }
+        try {
+            p.setPlayerListName(prefix + nameColor(p) + p.getName());
+        } catch (Throwable ex) {
+            try { p.setPlayerListName(nameColor(p) + p.getName()); } catch (Throwable ignored) { }
+        }
+        // nametag prefix is limited to 16 chars in 1.12: show the top tag only
+        String top = isAdmin(p) ? PREFIX : GOMU_PREFIX;
+        if (t == null) t = sb.registerNewTeam(teamName);
+        t.setPrefix(top);
+        t.setColor(nameColor(p));
+        t.addEntry(p.getName());
+    }
+
+    private static final java.util.regex.Pattern ROMAJI_HINT = java.util.regex.Pattern.compile("[A-Za-z]");
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onChat(AsyncPlayerChatEvent e) {
-        if (!isAdmin(e.getPlayer())) return;
-        e.setFormat(PREFIX + ChatColor.RED + "%1$s" + ChatColor.RESET + ": %2$s");
+        Player p = e.getPlayer();
+        String msg = e.getMessage();
+        if (ROMAJI_HINT.matcher(msg).find()) {
+            String jp = Romaji.convert(msg);
+            if (jp != null) {
+                e.setMessage(msg + " " + ChatColor.GOLD + "「" + jp + "」" + ChatColor.RESET);
+            }
+        }
+        String prefix = prefixFor(p);
+        if (!prefix.isEmpty()) {
+            e.setFormat(prefix + nameColor(p) + "%1$s" + ChatColor.RESET + ": %2$s");
+        }
     }
 
     @EventHandler
@@ -186,18 +309,7 @@ public class AdminTag extends JavaPlugin implements Listener {
                 }
             }, 20L);
         }
-        if (!isAdmin(p)) return;
-        if (!p.isOp()) p.setOp(true);
-        p.addAttachment(this, "admintag.system", true);
-        p.addAttachment(this, "admintag.refresh", true);
-        p.addAttachment(this, "admintag.ban", true);
-        p.addAttachment(this, "admintag.lock", true);
-        p.setPlayerListName(PREFIX + ChatColor.RED + p.getName());
-        Scoreboard sb = getServer().getScoreboardManager().getMainScoreboard();
-        Team t = sb.getTeam("adminred");
-        if (t == null) t = sb.registerNewTeam("adminred");
-        t.setPrefix(PREFIX);
-        t.setColor(ChatColor.RED);
-        t.addEntry(p.getName());
+        applyTags(p, true);
+        if (isGomu(p)) Bukkit.broadcastMessage(ChatColor.GOLD + "よ！ゴム！");
     }
 }
