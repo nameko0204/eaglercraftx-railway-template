@@ -113,6 +113,22 @@ public class AdminTag extends JavaPlugin implements Listener {
             if (target != null) applyTags(target, args[0].equalsIgnoreCase("add") && isAdminCmd);
             return true;
         }
+        if (cmd.getName().equalsIgnoreCase("invsee")) {
+            if (!(sender instanceof Player)) {
+                sender.sendMessage(ChatColor.RED + "ゲーム内からのみ使えます");
+                return true;
+            }
+            if (args.length < 1) return false;
+            Player target = Bukkit.getPlayerExact(args[0]);
+            if (target == null) {
+                sender.sendMessage(ChatColor.RED + args[0] + " はオンラインではありません");
+                return true;
+            }
+            boolean ender = args.length > 1 && args[1].equalsIgnoreCase("ender");
+            ((Player) sender).openInventory(ender ? target.getEnderChest() : target.getInventory());
+            sender.sendMessage(ChatColor.GREEN + "[system] " + target.getName() + " の" + (ender ? "エンダーチェスト" : "インベントリ") + "を開きました。クリックで移動・追加・削除できます");
+            return true;
+        }
         if (cmd.getName().equalsIgnoreCase("tempban")) {
             if (args.length == 0) return false;
             String target = args[0];
@@ -259,6 +275,7 @@ public class AdminTag extends JavaPlugin implements Listener {
             p.addAttachment(this, "admintag.ban", true);
             p.addAttachment(this, "admintag.lock", true);
             p.addAttachment(this, "admintag.admin", true);
+            p.addAttachment(this, "admintag.invsee", true);
         }
         String prefix = prefixFor(p);
         if (prefix.isEmpty()) {

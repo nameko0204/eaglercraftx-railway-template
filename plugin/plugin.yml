@@ -35,7 +35,13 @@ commands:
     description: Give or remove the gomu tag
     usage: /gomu <add|remove|list> [player]
     permission: admintag.admin
+  invsee:
+    description: Open and edit a player's inventory (or ender chest)
+    usage: /invsee <player> [ender]
+    permission: admintag.invsee
 permissions:
+  admintag.invsee:
+    default: op
   admintag.admin:
     default: op
   admintag.lock:
