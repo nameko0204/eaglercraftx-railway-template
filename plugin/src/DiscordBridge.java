@@ -26,7 +26,7 @@ public class DiscordBridge implements WebSocket.Listener {
     private final JavaPlugin plugin;
     private final String token;
     private final String channelId;      // commands and their results
-    private final String chatChannelId;  // game chat, join/leave, Discord -> game
+    private final java.util.List<String> chatChannels = new java.util.ArrayList<>();  // game chat, join/leave, Discord -> game (comma-separated in env)
     private final HttpClient http = HttpClient.newHttpClient();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
     private final StringBuilder buffer = new StringBuilder();
@@ -42,7 +42,8 @@ public class DiscordBridge implements WebSocket.Listener {
         this.token = token;
         this.channelId = channelId;
         String cc = System.getenv("DISCORD_CHAT_CHANNEL_ID");
-        this.chatChannelId = (cc == null || cc.trim().isEmpty()) ? channelId : cc.trim();
+        if (cc == null || cc.trim().isEmpty()) chatChannels.add(channelId);
+        else for (String c : cc.split(",")) if (!c.trim().isEmpty()) chatChannels.add(c.trim());
         String ids = System.getenv("DISCORD_ADMIN_IDS");
         if (ids == null || ids.trim().isEmpty()) ids = "992828767170998354";
         for (String id : ids.split(",")) if (!id.trim().isEmpty()) commandUsers.add(id.trim());
@@ -80,7 +81,7 @@ public class DiscordBridge implements WebSocket.Listener {
     // ---- game -> Discord ----
     public void send(String text) { sendTo(channelId, text); }
 
-    public void sendChat(String text) { sendTo(chatChannelId, text); }
+    public void sendChat(String text) { for (String c : chatChannels) sendTo(c, text); }
 
     private void sendTo(String channel, String text) {
         if (stopped || text == null || text.isEmpty()) return;
@@ -153,7 +154,7 @@ public class DiscordBridge implements WebSocket.Listener {
                 plugin.getLogger().info("Discord bridge connected as " + d.getAsJsonObject("user").get("username").getAsString());
             } else if (t.equals("MESSAGE_CREATE")) {
                 final String chan = d.get("channel_id").getAsString();
-                if (!channelId.equals(chan) && !chatChannelId.equals(chan)) return;
+                if (!channelId.equals(chan) && !chatChannels.contains(chan)) return;
                 JsonObject author = d.getAsJsonObject("author");
                 if (author.has("bot") && author.get("bot").getAsBoolean()) return;
                 if (botId != null && botId.equals(author.get("id").getAsString())) return;
@@ -163,7 +164,7 @@ public class DiscordBridge implements WebSocket.Listener {
                     runCommand(chan, authorId, raw.substring(1).trim());
                     return;
                 }
-                if (!chatChannelId.equals(chan)) return; // only the chat channel is relayed into the game
+                if (!chatChannels.contains(chan)) return; // only the chat channel is relayed into the game
                 String name = author.get("username").getAsString();
                 if (d.has("member") && !d.get("member").isJsonNull()) {
                     JsonObject m = d.getAsJsonObject("member");
