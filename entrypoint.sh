@@ -52,6 +52,11 @@ restore_backup() {
     rm -rf "$W"
 }
 
+# Set CLEAN_PRE_RESTORE=1 to permanently delete the old worlds kept aside by a restore.
+if [ "${CLEAN_PRE_RESTORE:-}" = "1" ]; then
+    rm -rf /data/*.pre-restore-* && echo "[entrypoint] removed *.pre-restore-* backups"
+fi
+
 if [ -n "${RESTORE_BACKUP_URL:-}" ]; then
     MARK="/data/.restored-$(printf '%s' "$RESTORE_BACKUP_URL" | cksum | cut -d' ' -f1)"
     if [ ! -f "$MARK" ]; then
