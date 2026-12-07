@@ -49,7 +49,7 @@ RUN mkdir -p /build/seed/plugins && cd /build/seed \
 # 3b) Compile the AdminTag plugin against the patched Paper jar
 COPY plugin/ /build/plugin/
 RUN mkdir -p /build/plugin/out && cd /build/plugin \
-    && javac --release 8 -cp /build/patchwork/paper-1.12.2-patched.jar -d out src/AdminTag.java \
+    && javac -encoding UTF-8 --release 17 -cp /build/patchwork/paper-1.12.2-patched.jar -d out src/*.java \
     && cp plugin.yml out/ && jar cf /build/AdminTag.jar -C out . \
     && cp /build/AdminTag.jar /build/seed/plugins/AdminTag.jar
 
@@ -70,7 +70,9 @@ COPY --from=build /build/AdminTag.jar /opt/AdminTag.jar
 COPY eaglerweb-root/index.html /opt/seed/plugins/EaglerWeb/web/index.html
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh && mkdir -p /data
+RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && chmod +x /usr/local/bin/entrypoint.sh && mkdir -p /data
 
 WORKDIR /data
 EXPOSE 8080

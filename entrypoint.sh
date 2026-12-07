@@ -19,8 +19,57 @@ else
     echo "[entrypoint] seed already present: keeping existing world, plugins, and configs"
 fi
 
+# ---- one-shot restore from a backup zip (set RESTORE_BACKUP_URL; runs once per URL) ----
+# Current worlds are moved aside (never deleted) to <name>.pre-restore-<time>.
+restore_backup() {
+    URL="$1"
+    TS=$(date +%Y%m%d-%H%M%S)
+    W=/tmp/restore
+    rm -rf "$W" && mkdir -p "$W" || return 1
+    echo "[restore] downloading backup"
+    curl -fsSL --retry 3 --max-time 900 -o "$W/b.zip" "$URL" || return 1
+    echo "[restore] extracting worlds and player data"
+    unzip -q -o "$W/b.zip" '*/world/*' '*/world_nether/*' '*/world_the_end/*' \
+        '*/plugins/AuthMe/authme.db' '*/usercache.json' '*/banned-players.json' '*/banned-ips.json' \
+        -d "$W/x" || return 1
+    ROOT=$(dirname "$(find "$W/x" -type f -path '*/world/level.dat' | head -n1)")
+    ROOT=$(dirname "$ROOT")
+    [ -d "$ROOT/world" ] || { echo "[restore] no world/ in backup"; return 1; }
+    for d in world world_nether world_the_end; do
+        [ -d "$ROOT/$d" ] || continue
+        [ -d "/data/$d" ] && mv "/data/$d" "/data/$d.pre-restore-$TS"
+        mv "$ROOT/$d" "/data/$d"
+        echo "[restore] restored $d"
+    done
+    for f in plugins/AuthMe/authme.db usercache.json banned-players.json banned-ips.json; do
+        if [ -f "$ROOT/$f" ]; then
+            mkdir -p "/data/$(dirname "$f")"
+            [ -f "/data/$f" ] && cp "/data/$f" "/data/$f.pre-restore-$TS"
+            cp "$ROOT/$f" "/data/$f"
+            echo "[restore] restored $f"
+        fi
+    done
+    rm -rf "$W"
+}
+
+if [ -n "${RESTORE_BACKUP_URL:-}" ]; then
+    MARK="/data/.restored-$(printf '%s' "$RESTORE_BACKUP_URL" | cksum | cut -d' ' -f1)"
+    if [ ! -f "$MARK" ]; then
+        if restore_backup "$RESTORE_BACKUP_URL"; then
+            touch "$MARK"
+            echo "[restore] done"
+        else
+            echo "[restore] FAILED - starting with the existing data (nothing was deleted)"
+            rm -rf /tmp/restore
+        fi
+    else
+        echo "[restore] this backup was already restored: skipping"
+    fi
+fi
+
 # ---- always refresh our own plugin (existing volumes never re-seed) ----
 mkdir -p /data/plugins && cp /opt/AdminTag.jar /data/plugins/AdminTag.jar
+cp /opt/seed/server-icon.png /data/server-icon.png
 
 # ---- cgroup-aware heap ----
 read_mem_max() {
@@ -94,7 +143,8 @@ fi
 
 # ---- exec Paper (nogui flags; heap above; JAVA_ARGS override optional) ----
 JAVA_ARGS_EXTRA="${JAVA_ARGS:-}"
-exec java -Xms256m -Xmx${HEAP_MB}M \
+run_server() {
+  java -Xms256m -Xmx${HEAP_MB}M \
     -XX:+UseG1GC -XX:+ParallelRefProcEnabled \
     -XX:+UnlockExperimentalVMOptions \
     -XX:MaxGCPauseMillis=200 \
@@ -107,3 +157,28 @@ exec java -Xms256m -Xmx${HEAP_MB}M \
     -DPaper.IgnoreJavaVersion=true \
     $JAVA_ARGS_EXTRA \
     -jar /data/server.jar nogui
+}
+
+# ---- supervise: /refresh in game writes /data/.restart-requested, then stops the
+# server; we start it again inside the same container (world stays on the volume).
+# SIGTERM from Railway is forwarded to java so a normal stop still saves the world.
+JPID=""
+trap 'if [ -n "$JPID" ]; then kill -TERM "$JPID" 2>/dev/null; wait "$JPID" 2>/dev/null; fi; exit 0' TERM INT
+# Console input: write a command into /data/console.in (railway ssh) and Paper runs it.
+# Opened read-write so the pipe never reports EOF between writes.
+[ -p /data/console.in ] || { rm -f /data/console.in; mkfifo /data/console.in; }
+exec 3<>/data/console.in
+
+while true; do
+    rm -f /data/.restart-requested
+    run_server <&3 &
+    JPID=$!
+    CODE=0
+    wait "$JPID" || CODE=$?
+    JPID=""
+    if [ -f /data/.restart-requested ]; then
+        echo "[entrypoint] restart requested in game: starting the server again"
+        continue
+    fi
+    exit "$CODE"
+done
