@@ -185,8 +185,40 @@ public class DiscordBridge implements WebSocket.Listener {
         }
         final String c = cmd;
         Bukkit.getScheduler().runTask(plugin, () -> {
-            boolean ok = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), c);
-            send(ok ? ":white_check_mark: 実行しました: `" + c + "`" : ":x: 実行できませんでした (不明なコマンドか引数の誤り): `" + c + "`");
+            final java.util.List<String> lines = new java.util.concurrent.CopyOnWriteArrayList<>();
+            final org.apache.logging.log4j.core.Logger root =
+                (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getRootLogger();
+            final org.apache.logging.log4j.core.appender.AbstractAppender cap =
+                new org.apache.logging.log4j.core.appender.AbstractAppender("AdminTagCapture", null, null) {
+                    @Override
+                    public void append(org.apache.logging.log4j.core.LogEvent e) {
+                        lines.add(e.getMessage().getFormattedMessage());
+                    }
+                };
+            cap.start();
+            root.addAppender(cap);
+            boolean ok;
+            try {
+                ok = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), c);
+            } catch (Throwable t) {
+                ok = false;
+                lines.add("エラー: " + t);
+            }
+            final boolean result = ok;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                root.removeAppender(cap);
+                cap.stop();
+                StringBuilder sb = new StringBuilder();
+                for (String l : lines) {
+                    String clean = l.replaceAll("\u001B\\[[0-9;]*m", "").replaceAll("\u00A7.", "").trim();
+                    if (!clean.isEmpty()) sb.append(clean).append('\n');
+                }
+                String out = sb.toString().trim();
+                if (out.length() > 1500) out = out.substring(0, 1500) + "\n...";
+                String head = result ? ":white_check_mark: 実行しました: `" + c + "`"
+                                     : ":x: 実行できませんでした (不明なコマンドか引数の誤り): `" + c + "`";
+                send(out.isEmpty() ? head + "\n(出力なし)" : head + "\n```\n" + out.replace("```", "'''") + "\n```");
+            }, 20L);
         });
     }
 
