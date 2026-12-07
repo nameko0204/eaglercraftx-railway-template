@@ -65,21 +65,45 @@ public class AdminTag extends JavaPlugin implements Listener {
         getLogger().info("AdminTag: admins = " + admins + ", gomu = " + gomu);
     }
 
+    private volatile boolean shuttingDown = false;
+
+    /** Chat banner plus on-screen title for every player. */
+    private void banner(String title, String sub) {
+        String bar = ChatColor.RED + "" + ChatColor.STRIKETHROUGH + "                                                    ";
+        Bukkit.broadcastMessage(bar);
+        Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "      ⚠  " + title + "  ⚠");
+        Bukkit.broadcastMessage("      " + sub);
+        Bukkit.broadcastMessage(bar);
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            try { pl.sendTitle(ChatColor.RED + "" + ChatColor.BOLD + title, sub, 0, 30, 10); } catch (Throwable ignored) { }
+        }
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         if (cmd.getName().equalsIgnoreCase("refresh")) {
-            Bukkit.broadcastMessage(ChatColor.GREEN + "[system] " + ChatColor.RESET + "サーバーを再起動します。数十秒後にもう一度接続してください。");
-            Bukkit.savePlayers();
-            for (org.bukkit.World w : Bukkit.getWorlds()) w.save();
             try {
                 new java.io.File("/data/.restart-requested").createNewFile();
             } catch (java.io.IOException ex) {
                 sender.sendMessage(ChatColor.RED + "再起動の準備に失敗しました: " + ex.getMessage());
                 return true;
             }
-            Bukkit.getScheduler().runTaskLater(this, new Runnable() {
-                public void run() { Bukkit.shutdown(); }
-            }, 40L);
+            if (shuttingDown) return true;
+            shuttingDown = true;
+            new org.bukkit.scheduler.BukkitRunnable() {
+                int left = 5;
+                public void run() {
+                    if (left > 0) {
+                        banner("サーバーを再起動します", ChatColor.YELLOW + "あと " + left + " 秒");
+                        left--;
+                        return;
+                    }
+                    cancel();
+                    Bukkit.savePlayers();
+                    for (org.bukkit.World w : Bukkit.getWorlds()) w.save();
+                    Bukkit.shutdown();
+                }
+            }.runTaskTimer(this, 0L, 20L);
             return true;
         }
         if (cmd.getName().equalsIgnoreCase("admin") || cmd.getName().equalsIgnoreCase("gomu")) {
@@ -216,6 +240,10 @@ public class AdminTag extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (!shuttingDown) {
+            shuttingDown = true;
+            banner("サーバーを停止します", ChatColor.GRAY + "しばらくしてからもう一度接続してください");
+        }
         if (discord != null) discord.stop();
     }
 
