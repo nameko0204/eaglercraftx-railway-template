@@ -49,7 +49,7 @@ RUN mkdir -p /build/seed/plugins && cd /build/seed \
 # 3b) Compile the AdminTag plugin against the patched Paper jar
 COPY plugin/ /build/plugin/
 RUN mkdir -p /build/plugin/out && cd /build/plugin \
-    && javac -encoding UTF-8 --release 8 -cp /build/patchwork/paper-1.12.2-patched.jar -d out src/AdminTag.java \
+    && javac -encoding UTF-8 --release 17 -cp /build/patchwork/paper-1.12.2-patched.jar -d out src/*.java \
     && cp plugin.yml out/ && jar cf /build/AdminTag.jar -C out . \
     && cp /build/AdminTag.jar /build/seed/plugins/AdminTag.jar
 
