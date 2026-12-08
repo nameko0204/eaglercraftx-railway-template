@@ -1,0 +1,12 @@
+name: IllusionStar
+main: dev.wing.IllusionStar
+version: 1.0.0
+description: Illusionary-style homing blue stars.
+commands:
+  star:
+    description: Get the Illusion Star item
+    usage: /star
+permissions:
+  star.give:
+    description: Allows /star
+    default: op

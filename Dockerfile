@@ -53,6 +53,13 @@ RUN mkdir -p /build/plugin/out && cd /build/plugin \
     && cp plugin.yml out/ && jar cf /build/AdminTag.jar -C out . \
     && cp /build/AdminTag.jar /build/seed/plugins/AdminTag.jar
 
+# 3c) Compile the IllusionStar plugin (homing blue stars, /star)
+COPY illusionstar/ /build/illusionstar/
+RUN mkdir -p /build/illusionstar/out && cd /build/illusionstar \
+    && javac --release 8 -encoding UTF-8 -cp /build/patchwork/paper-1.12.2-patched.jar -d out $(find src/main/java -name '*.java') \
+    && cp src/main/resources/plugin.yml out/ && jar cf /build/IllusionStar.jar -C out . \
+    && cp /build/IllusionStar.jar /build/seed/plugins/IllusionStar.jar
+
 # 4) Patch the generated configs: disable every boot-time network fetch
 COPY patches/ /build/patches/
 RUN bash /build/patches/apply.sh /build/seed \
@@ -67,6 +74,7 @@ ENV TZ=Etc/UTC
 # Seed directory: pre-patched server.jar + verified plugin jars + generated configs
 COPY --from=build /build/seed /opt/seed
 COPY --from=build /build/AdminTag.jar /opt/AdminTag.jar
+COPY --from=build /build/IllusionStar.jar /opt/IllusionStar.jar
 COPY eaglerweb-root/index.html /opt/seed/plugins/EaglerWeb/web/index.html
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
