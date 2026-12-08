@@ -73,7 +73,8 @@ if [ -n "${RESTORE_BACKUP_URL:-}" ]; then
 fi
 
 # ---- always refresh our own plugin (existing volumes never re-seed) ----
-mkdir -p /data/plugins && cp /opt/AdminTag.jar /data/plugins/AdminTag.jar
+mkdir -p /data/plugins && cp /opt/AdminTag.jar /data/plugins/AdminTag.jar \
+    && cp /opt/IllusionStar.jar /data/plugins/IllusionStar.jar
 cp /opt/seed/server-icon.png /data/server-icon.png
 
 # ---- cgroup-aware heap ----
