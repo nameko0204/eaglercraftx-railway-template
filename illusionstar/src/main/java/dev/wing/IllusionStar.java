@@ -2,10 +2,11 @@ package dev.wing;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
-/** Illusionary風の技(追尾する青い星 / チェス駒の突進)を入れたプラグイン本体。 */
+/** Illusionary風の技(追尾する青い星 / チェス駒の突進 / 幻影の姿)を入れたプラグイン本体。 */
 public class IllusionStar extends JavaPlugin {
 
     private ChessCharge chess;
+    private IllusionForm form;
 
     @Override
     public void onEnable() {
@@ -17,6 +18,10 @@ public class IllusionStar extends JavaPlugin {
         getCommand("chess").setExecutor(chess);
         chess.start();
 
+        form = new IllusionForm(this);
+        getCommand("illusion").setExecutor(form);
+        form.start();
+
         getLogger().info("IllusionStar enabled");
     }
 
@@ -24,6 +29,9 @@ public class IllusionStar extends JavaPlugin {
     public void onDisable() {
         if (chess != null) {
             chess.cleanup();
+        }
+        if (form != null) {
+            form.cleanup();
         }
     }
 }

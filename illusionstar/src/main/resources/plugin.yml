@@ -1,7 +1,7 @@
 name: IllusionStar
 main: dev.wing.IllusionStar
-version: 1.1.0
-description: Illusionary-style abilities - homing blue stars and a chess piece charge.
+version: 1.2.0
+description: Illusionary-style abilities - homing blue stars, a chess pawn charge and an illusion form.
 commands:
   star:
     description: Get the Illusion Star item
@@ -9,10 +9,16 @@ commands:
   chess:
     description: Get the Chess Piece item
     usage: /chess
+  illusion:
+    description: Toggle the Illusionary form
+    usage: /illusion
 permissions:
   star.give:
     description: Allows /star
     default: op
   chess.give:
     description: Allows /chess
+    default: op
+  illusion.use:
+    description: Allows /illusion
     default: op
