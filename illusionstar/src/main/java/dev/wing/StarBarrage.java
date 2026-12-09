@@ -49,6 +49,10 @@ public class StarBarrage implements Listener, CommandExecutor {
     private static final double TURN_START = 0.14D;    // 追尾の曲がりやすさ(初期)
     private static final double TURN_MAX = 0.35D;      // 追尾の曲がりやすさ(最大)
     private static final double SPEED_MAX = 1.0D;      // 星の最高速度(ブロック/tick)
+    private static final double EXPLOSION_RADIUS = 3.0D;    // 着弾の爆発(青い球殻と円)の大きさ
+    private static final double LAUNCH_BURST_RADIUS = 1.2D; // 発射時の青い弾けの大きさ
+    private static final int SHELL_POINTS = 30;             // 球殻の粒の数(重いときは減らす)
+    private static final int RING_POINTS = 24;              // 円の粒の数(重いときは減らす)
     private static final boolean TARGET_MOBS = true;   // モブも狙う(1人テスト用。本番でプレイヤーだけにするなら false)
 
     private static final String ITEM_NAME =
@@ -154,6 +158,8 @@ public class StarBarrage implements Listener, CommandExecutor {
                 0.5D + random.nextDouble() * 0.3D,
                 (random.nextDouble() - 0.5D) * 0.8D);
         owner.getWorld().playSound(start, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.6f);
+        // 発射: 丸い青い弾けるエフェクトの中から星が出る
+        new Burst(start, new Vector(0, 1, 0), LAUNCH_BURST_RADIUS, 4).runTaskTimer(plugin, 0L, 1L);
         new Star(owner, start, initial.normalize()).runTaskTimer(plugin, 0L, 1L);
     }
 
@@ -190,6 +196,97 @@ public class StarBarrage implements Listener, CommandExecutor {
 
     private Location center(LivingEntity e) {
         return e.getLocation().add(0, e.getHeight() / 2.0D, 0);
+    }
+
+    /** 単位球面上の均等な点(フィボナッチ球)。 */
+    private static Vector sphere(int i, int n) {
+        double y = 1.0D - 2.0D * (i + 0.5D) / n;
+        double r = Math.sqrt(Math.max(0.0D, 1.0D - y * y));
+        double phi = i * 2.399963229728653D;
+        return new Vector(Math.cos(phi) * r, y, Math.sin(phi) * r);
+    }
+
+    private static void blue(World w, Location l) {
+        w.spawnParticle(Particle.REDSTONE, l, 0, 0.2D, 0.5D, 1.0D, 1.0D);
+    }
+
+    /**
+     * 着弾の爆発。中心は白い核と、外へ飛ぶ白い火花・煙。
+     * そのまわりに、同じ大きさまで広がる青い球殻と青い円(Burst)を重ねる。
+     * クリーパーなどの標準の爆発粒子は使わない。
+     */
+    private void explode(Location c, Vector dir) {
+        World w = c.getWorld();
+        for (int i = 0; i < 20; i++) {
+            Location l = c.clone().add(
+                    (random.nextDouble() - 0.5D) * 0.7D,
+                    (random.nextDouble() - 0.5D) * 0.7D,
+                    (random.nextDouble() - 0.5D) * 0.7D);
+            w.spawnParticle(Particle.REDSTONE, l, 0, 1.0D, 1.0D, 1.0D, 1.0D);
+        }
+        for (int i = 0; i < 48; i++) {
+            Vector u = sphere(i, 48);
+            w.spawnParticle(Particle.FIREWORKS_SPARK, c, 0, u.getX(), u.getY(), u.getZ(), 0.35D);
+        }
+        for (int i = 0; i < 24; i++) {
+            Vector u = sphere(i, 24);
+            w.spawnParticle(Particle.CLOUD, c, 0, u.getX(), u.getY(), u.getZ(), 0.25D);
+        }
+        new Burst(c, dir, EXPLOSION_RADIUS, 6).runTaskTimer(plugin, 0L, 1L);
+        w.playSound(c, Sound.ENTITY_FIREWORK_LARGE_BLAST, 1.5f, 1.2f);
+        w.playSound(c, Sound.ENTITY_FIREWORK_TWINKLE, 1.5f, 1.0f);
+    }
+
+    /** 青い球殻と青い円が、中心から広がって弾ける演出。 */
+    private class Burst extends BukkitRunnable {
+        private final Location c;
+        private final Vector u;
+        private final Vector v;
+        private final double maxR;
+        private final int steps;
+        private int step = 0;
+
+        Burst(Location center, Vector normal, double maxR, int steps) {
+            this.c = center.clone();
+            this.maxR = maxR;
+            this.steps = steps;
+            Vector n = normal.clone();
+            if (n.lengthSquared() < 1.0E-6D) {
+                n = new Vector(0, 1, 0);
+            }
+            n.normalize();
+            Vector ref = Math.abs(n.getY()) > 0.9D ? new Vector(1, 0, 0) : new Vector(0, 1, 0);
+            this.u = n.clone().crossProduct(ref).normalize();
+            this.v = n.clone().crossProduct(this.u).normalize();
+        }
+
+        @Override
+        public void run() {
+            step++;
+            double f = (double) step / steps;
+            double r = maxR * (1.0D - (1.0D - f) * (1.0D - f)); // 最初に勢いよく広がり、だんだん遅く
+            World w = c.getWorld();
+
+            for (int i = 0; i < SHELL_POINTS; i++) {
+                Vector s = sphere(i, SHELL_POINTS);
+                blue(w, c.clone().add(s.getX() * r, s.getY() * r, s.getZ() * r));
+            }
+            for (int i = 0; i < RING_POINTS; i++) {
+                double t = i * 2.0D * Math.PI / RING_POINTS;
+                double cx = Math.cos(t) * r;
+                double sx = Math.sin(t) * r;
+                // 進行方向に垂直な円
+                blue(w, c.clone().add(
+                        u.getX() * cx + v.getX() * sx,
+                        u.getY() * cx + v.getY() * sx,
+                        u.getZ() * cx + v.getZ() * sx));
+                // 水平な円
+                blue(w, c.clone().add(cx, 0, sx));
+            }
+            if (step >= steps) {
+                cancel();
+            }
+        }
     }
 
     /** 星1発ぶんの動き。 */
@@ -270,10 +367,8 @@ public class StarBarrage implements Listener, CommandExecutor {
         }
 
         private void hit() {
-            World w = pos.getWorld();
             target.damage(DAMAGE, owner);
-            w.spawnParticle(Particle.FIREWORKS_SPARK, pos, 12, 0.3D, 0.3D, 0.3D, 0.05D);
-            w.playSound(pos, Sound.ENTITY_FIREWORK_BLAST, 1.0f, 1.4f);
+            explode(center(target), dir);
         }
 
         private void fizzle() {
