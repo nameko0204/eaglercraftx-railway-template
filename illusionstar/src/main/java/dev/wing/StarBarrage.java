@@ -51,8 +51,8 @@ public class StarBarrage implements Listener, CommandExecutor {
     private static final double SPEED_MAX = 1.0D;      // 星の最高速度(ブロック/tick)
     private static final double EXPLOSION_RADIUS = 3.0D;    // 着弾の爆発(青い球殻と円)の大きさ
     private static final double LAUNCH_BURST_RADIUS = 1.2D; // 発射時の青い弾けの大きさ
-    private static final int SHELL_POINTS = 30;             // 球殻の粒の数(重いときは減らす)
-    private static final int RING_POINTS = 24;              // 円の粒の数(重いときは減らす)
+    private static final int SHELL_POINTS = 12;             // 球殻の粒の数(重いときは減らす)
+    private static final int RING_POINTS = 12;              // 円の粒の数(重いときは減らす)
     private static final boolean TARGET_MOBS = true;   // モブも狙う(1人テスト用。本番でプレイヤーだけにするなら false)
 
     private static final String ITEM_NAME =
@@ -159,7 +159,7 @@ public class StarBarrage implements Listener, CommandExecutor {
                 (random.nextDouble() - 0.5D) * 0.8D);
         owner.getWorld().playSound(start, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.6f);
         // 発射: 丸い青い弾けるエフェクトの中から星が出る
-        new Burst(start, new Vector(0, 1, 0), LAUNCH_BURST_RADIUS, 4).runTaskTimer(plugin, 0L, 1L);
+        new Burst(start, new Vector(0, 1, 0), LAUNCH_BURST_RADIUS, 2).runTaskTimer(plugin, 0L, 1L);
         new Star(owner, start, initial.normalize()).runTaskTimer(plugin, 0L, 1L);
     }
 
@@ -217,22 +217,22 @@ public class StarBarrage implements Listener, CommandExecutor {
      */
     private void explode(Location c, Vector dir) {
         World w = c.getWorld();
-        for (int i = 0; i < 20; i++) {
+        for (int i = 0; i < 6; i++) {
             Location l = c.clone().add(
                     (random.nextDouble() - 0.5D) * 0.7D,
                     (random.nextDouble() - 0.5D) * 0.7D,
                     (random.nextDouble() - 0.5D) * 0.7D);
             w.spawnParticle(Particle.REDSTONE, l, 0, 1.0D, 1.0D, 1.0D, 1.0D);
         }
-        for (int i = 0; i < 48; i++) {
-            Vector u = sphere(i, 48);
+        for (int i = 0; i < 16; i++) {
+            Vector u = sphere(i, 16);
             w.spawnParticle(Particle.FIREWORKS_SPARK, c, 0, u.getX(), u.getY(), u.getZ(), 0.35D);
         }
-        for (int i = 0; i < 24; i++) {
-            Vector u = sphere(i, 24);
+        for (int i = 0; i < 8; i++) {
+            Vector u = sphere(i, 8);
             w.spawnParticle(Particle.CLOUD, c, 0, u.getX(), u.getY(), u.getZ(), 0.25D);
         }
-        new Burst(c, dir, EXPLOSION_RADIUS, 6).runTaskTimer(plugin, 0L, 1L);
+        new Burst(c, dir, EXPLOSION_RADIUS, 3).runTaskTimer(plugin, 0L, 1L);
         w.playSound(c, Sound.ENTITY_FIREWORK_LARGE_BLAST, 1.5f, 1.2f);
         w.playSound(c, Sound.ENTITY_FIREWORK_TWINKLE, 1.5f, 1.0f);
     }
@@ -356,7 +356,7 @@ public class StarBarrage implements Listener, CommandExecutor {
         private void draw() {
             World w = pos.getWorld();
             // 青い星(青の粒 + 白い火花)
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 1; i++) {
                 Location l = pos.clone().add(
                         (random.nextDouble() - 0.5D) * 0.25D,
                         (random.nextDouble() - 0.5D) * 0.25D,
