@@ -50,6 +50,34 @@ public class IllusionForm implements Listener, CommandExecutor {
     private static final int FLOOR_RADIUS = 2;          // 床の広さ(2 → 5x5ブロック)
     private static final boolean SHOW_FLOOR = true;     // 足元のチェス盤(重いときは false)
     private static final boolean SHOW_RING = true;      // 頭上の青いリング
+    // ---- 画面の文字(動画の「time folds / inward / perfect puppet」) ----
+    private static final String[] TEXT_LINES = {"time folds", "inward", "perfect puppet"};
+    private static final int[] TEXT_INDENT = {0, 2, 6};     // 行ごとの字下げ(文字数。動画から見積もり)
+    private static final double TEXT_DISTANCE = 4.0D;       // 視線の先の距離(遠いほど小さく見える)
+    private static final double TEXT_LEFT = 1.7D;           // 視線から左へずらす量
+    private static final double TEXT_UP = 1.0D;             // 視線から上へずらす量
+    private static final double TEXT_LINE_GAP = 0.28D;      // 行の間隔
+    private static final double TEXT_CHAR_WIDTH = 0.13D;    // 1文字の幅(左揃えの計算用)
+    private static final int TEXT_TICKS = 60;               // 文字を出している時間(3秒)
+    // ---- 近くにいる人にだけ聞こえる曲(音符ブロックの音を、サーバー側から鳴らす) ----
+    private static final boolean MUSIC = true;
+    private static final double MUSIC_RADIUS = 24.0D;       // 曲が聞こえる範囲(自分の周り)
+    private static final float MUSIC_VOLUME = 2.0F;         // 大きいほど遠くまで聞こえる
+    private static final int MUSIC_STEP_TICKS = 5;          // 1音の長さ(5tick=0.25秒。小さいほど速い)
+    // 0=低いファ#(ふつうの音符ブロックの一番低い音)、12=1オクターブ上、24=2オクターブ上。-1=休み。
+    // 音階: 0=ファ#、2=ソ#、3=ラ、5=シ、7=ド#、8=レ、10=ミ(ファ#短調)
+    private static final int[] MELODY = {
+            12, -1, 15, -1, 19, -1, 15, -1,
+            17, -1, 14, -1, 15, -1, -1, -1,
+            12, -1, 15, -1, 19, -1, 20, -1,
+            22, -1, 20, -1, 19, -1, -1, -1
+    };
+    private static final int[] BASS = {
+            0, -1, -1, -1, 0, -1, -1, -1,
+            8, -1, -1, -1, 8, -1, -1, -1,
+            3, -1, -1, -1, 3, -1, -1, -1,
+            7, -1, -1, -1, 7, -1, -1, -1
+    };
     private static final boolean TILT = true;           // 傾き(false なら、傾けずに回すだけ)
 
     /**
@@ -200,9 +228,11 @@ public class IllusionForm implements Listener, CommandExecutor {
         final List<Body> bodies = buildBodies();
         final List<ArmorStand> stands = new ArrayList<ArmorStand>(); // 全塊のブロックを順に
         final List<ArmorStand> heart = new ArrayList<ArmorStand>();
+        final List<ArmorStand> text = new ArrayList<ArmorStand>();  // 画面左上の文字(名札)
         final List<double[]> heartCells = new ArrayList<double[]>(); // {横, 高さ}
         double orbit = 0.0D;
         int ticks = 0;
+        int musicStep = 0;
 
         // 床
         final Set<Long> floorCells = new HashSet<Long>();
@@ -271,8 +301,19 @@ public class IllusionForm implements Listener, CommandExecutor {
             }
         }
         active.put(p.getUniqueId(), f);
-        p.sendTitle(ChatColor.BLUE + "" + ChatColor.BOLD + "Illusionary",
-                ChatColor.WHITE + "time folds inward", 10, 50, 20);
+        // 文字: 見えない防具立ての名札を、視線の左上に出す(白、マイクラの標準フォント)
+        for (String line : TEXT_LINES) {
+            ArmorStand s = p.getWorld().spawn(p.getLocation(), ArmorStand.class);
+            s.setVisible(false);
+            s.setGravity(false);
+            s.setMarker(true);
+            s.setInvulnerable(true);
+            s.setSilent(true);
+            s.setBasePlate(false);
+            s.setCustomName(ChatColor.WHITE + line);
+            s.setCustomNameVisible(true);
+            f.text.add(s);
+        }
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_ENDERMEN_TELEPORT, 1.0f, 0.6f);
         tickOne(f);
     }
@@ -290,6 +331,10 @@ public class IllusionForm implements Listener, CommandExecutor {
             s.remove();
         }
         f.heart.clear();
+        for (ArmorStand s : f.text) {
+            s.remove();
+        }
+        f.text.clear();
         revertFloor(f);
     }
 
@@ -387,6 +432,38 @@ public class IllusionForm implements Listener, CommandExecutor {
             f.heart.get(i).teleport(l);
         }
 
+        if (MUSIC && f.ticks % MUSIC_STEP_TICKS == 0) {
+            playMusic(f, base);
+        }
+
+        // 文字: 視線の左上に、左揃えで並べる。一定時間で消える。
+        if (!f.text.isEmpty()) {
+            if (f.ticks > TEXT_TICKS) {
+                for (ArmorStand s : f.text) {
+                    s.remove();
+                }
+                f.text.clear();
+            } else {
+                Location eye = p.getEyeLocation();
+                double ey = Math.toRadians(eye.getYaw());
+                double trx = -Math.cos(ey);
+                double trz = -Math.sin(ey);
+                double dx = eye.getDirection().getX() * TEXT_DISTANCE;
+                double dy = eye.getDirection().getY() * TEXT_DISTANCE;
+                double dz = eye.getDirection().getZ() * TEXT_DISTANCE;
+                for (int i = 0; i < f.text.size(); i++) {
+                    double width = TEXT_LINES[i].length() * TEXT_CHAR_WIDTH;
+                    // 名札は中央揃えなので、行の左端がそろうように、半分の幅だけ右へずらす
+                    double shift = -TEXT_LEFT + TEXT_INDENT[i] * TEXT_CHAR_WIDTH + width / 2.0D;
+                    Location l = new Location(w,
+                            eye.getX() + dx + trx * shift,
+                            eye.getY() + dy + TEXT_UP - i * TEXT_LINE_GAP - 0.5D, // 名札は足元より0.5上に出る
+                            eye.getZ() + dz + trz * shift);
+                    f.text.get(i).teleport(l);
+                }
+            }
+        }
+
         if (SHOW_RING && f.ticks % 2 == 0) {
             drawRing(w, base.clone().add(0, 2.3D + bob, 0), 0.9D, f.orbit * 1.4D);
             drawRing(w, base.clone().add(0, 2.6D + bob, 0), 0.6D, -f.orbit * 2.0D);
@@ -397,6 +474,29 @@ public class IllusionForm implements Listener, CommandExecutor {
         }
         if (SHOW_FLOOR) {
             updateFloor(f);
+        }
+    }
+
+    private static float pitchOf(int semitone) {
+        return (float) Math.pow(2.0D, (semitone - 12) / 12.0D);
+    }
+
+    /** 自分の位置から、1音ぶんを鳴らす。範囲内のプレイヤーだけに、距離に応じた大きさで聞こえる。 */
+    private void playMusic(Form f, Location from) {
+        int step = f.musicStep++ % MELODY.length;
+        int lead = MELODY[step];
+        int bass = BASS[step];
+        double r2 = MUSIC_RADIUS * MUSIC_RADIUS;
+        for (Player o : from.getWorld().getPlayers()) {
+            if (o.getLocation().distanceSquared(from) > r2) {
+                continue;
+            }
+            if (lead >= 0) {
+                o.playSound(from, Sound.BLOCK_NOTE_HARP, MUSIC_VOLUME, pitchOf(lead));
+            }
+            if (bass >= 0) {
+                o.playSound(from, Sound.BLOCK_NOTE_BASS, MUSIC_VOLUME, pitchOf(bass));
+            }
         }
     }
 
