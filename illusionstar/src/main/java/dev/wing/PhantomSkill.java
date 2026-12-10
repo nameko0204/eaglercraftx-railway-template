@@ -54,12 +54,12 @@ public class PhantomSkill implements CommandExecutor, Listener {
     private static final double STAR_DAMAGE = 3.0;          // Starより少し強い(Starは2.0)
     private static final double STAR_RANGE = 30.0;
     private static final double STAR_HIT_RADIUS = 1.5;
-    private static final int STAR_MAX_AGE = 90;
+    private static final int STAR_MAX_AGE = 70;
     private static final int STAR_LAUNCH_TICKS = 8;
     private static final double STAR_TURN_START = 0.08;     // Starの弱体版(0.03)より曲がる
     private static final double STAR_TURN_MAX = 0.14;
-    private static final double STAR_SPEED_START = 0.25;
-    private static final double STAR_SPEED_MAX = 0.45;
+    private static final double STAR_SPEED_START = 0.5; 
+    private static final double STAR_SPEED_MAX = 0.9; 
     private static final int SLOW_TICKS = 100;              // 鈍足の時間
 
     // ---- チャージとレーザー ----
@@ -69,7 +69,8 @@ public class PhantomSkill implements CommandExecutor, Listener {
     private static final double LASER_RANGE = 30.0;
     private static final double LASER_DAMAGE = 1.5;         // 10tickごとに受けるダメージ
     private static final int LASER_DAMAGE_INTERVAL = 10;
-    private static final double LASER_HIT_RADIUS = 1.0;
+    private static final double LASER_HIT_RADIUS = 1.8;   // レーザーの太さ(当たり判定)
+    private static final double LASER_VISUAL_RADIUS = 0.7; // 見た目の太さ
     private static final long VOLLEY_COOLDOWN_MS = 15000L;
 
     // ---- 地雷(モード2) ----
@@ -284,6 +285,12 @@ public class PhantomSkill implements CommandExecutor, Listener {
                 boolean damageTick = t % LASER_DAMAGE_INTERVAL == 0;
                 Set<Entity> damaged = new HashSet<Entity>();
 
+                Vector side = dir.clone().crossProduct(new Vector(0, 1, 0));
+                if (side.lengthSquared() < 1.0E-6) {
+                    side = new Vector(1, 0, 0);
+                }
+                side.normalize();
+                Vector up = side.clone().crossProduct(dir).normalize();
                 Location p = eye.clone().add(0, -0.3, 0);
                 for (double d = 1.0; d <= LASER_RANGE; d += 1.0) {
                     p = eye.clone().add(0, -0.3, 0).add(dir.clone().multiply(d));
@@ -292,6 +299,13 @@ public class PhantomSkill implements CommandExecutor, Listener {
                     }
                     if (drawTick && ((int) d) % 2 == 0) {
                         w.spawnParticle(Particle.REDSTONE, p, 0, 0.0, 0.8, 1.0, 1.0);
+                        for (int k = 0; k < 4; k++) {
+                            double a = k * Math.PI / 2 + t * 0.3;
+                            Location q = p.clone()
+                                    .add(side.clone().multiply(Math.cos(a) * LASER_VISUAL_RADIUS))
+                                    .add(up.clone().multiply(Math.sin(a) * LASER_VISUAL_RADIUS));
+                            w.spawnParticle(Particle.REDSTONE, q, 0, 0.3, 0.9, 1.0, 1.0);
+                        }
                     }
                     if (damageTick) {
                         for (Entity en : w.getNearbyEntities(p, LASER_HIT_RADIUS, LASER_HIT_RADIUS, LASER_HIT_RADIUS)) {
