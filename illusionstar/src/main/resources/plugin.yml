@@ -15,7 +15,19 @@ commands:
   illu:
     description: Toggle the song for players nearby
     usage: /illu
+  gomu:
+    description: Get the Gomu Zero item
+    usage: /gomu
+  phantom:
+    description: Get the Phantom Mark item (stars+laser / landmine)
+    usage: /phantom
 permissions:
+  phantom.give:
+    description: Allows /phantom
+    default: op
+  gomu.give:
+    description: Allows /gomu
+    default: op
   star.give:
     description: Allows /star
     default: op

@@ -46,9 +46,10 @@ public class StarBarrage implements Listener, CommandExecutor {
     private static final double HIT_RADIUS = 1.5D;     // 当たり判定の半径
     private static final int MAX_AGE = 100;            // 星の寿命(tick)
     private static final int LAUNCH_TICKS = 8;         // 上に昇って散る時間(追尾前)
-    private static final double TURN_START = 0.14D;    // 追尾の曲がりやすさ(初期)
-    private static final double TURN_MAX = 0.35D;      // 追尾の曲がりやすさ(最大)
-    private static final double SPEED_MAX = 1.0D;      // 星の最高速度(ブロック/tick)
+    private static final double TURN_START = 0.03D;    // 追尾の曲がりやすさ(初期。弱体化済み)
+    private static final double TURN_MAX = 0.06D;      // 追尾の曲がりやすさ(最大。小さいほど避けやすい)
+    private static final double SPEED_MAX = 0.22D;     // 星の最高速度(ブロック/tick)。走り(約0.28)より遅い=走れば逃げ切れる
+    private static final double SPEED_START = 0.12D;   // 星の初速(ブロック/tick)
     private static final double EXPLOSION_RADIUS = 3.0D;    // 着弾の爆発(青い球殻と円)の大きさ
     private static final double LAUNCH_BURST_RADIUS = 1.2D; // 発射時の青い弾けの大きさ
     private static final int SHELL_POINTS = 12;             // 球殻の粒の数(重いときは減らす)
@@ -336,14 +337,14 @@ public class StarBarrage implements Listener, CommandExecutor {
             }
             aim.normalize();
 
-            double turn = Math.min(TURN_MAX, TURN_START + (age - LAUNCH_TICKS) * 0.01D);
+            double turn = Math.min(TURN_MAX, TURN_START + (age - LAUNCH_TICKS) * 0.0005D);
             Vector next = dir.clone().multiply(1.0D - turn).add(aim.multiply(turn));
             if (next.lengthSquared() < 1.0E-6D) {
                 next = aim;
             }
             dir = next.normalize();
 
-            double speed = Math.min(SPEED_MAX, 0.5D + (age - LAUNCH_TICKS) * 0.04D);
+            double speed = Math.min(SPEED_MAX, SPEED_START + (age - LAUNCH_TICKS) * 0.01D);
             pos.add(dir.clone().multiply(speed));
             draw();
 

@@ -49,7 +49,7 @@ public class IllusionForm implements Listener, CommandExecutor {
     private static final double BOB_HEIGHT = 0.12D;     // 上下にゆれる幅
     private static final int FLOOR_RADIUS = 2;          // 床の広さ(2 → 5x5ブロック)
     private static final boolean SHOW_FLOOR = true;     // 足元のチェス盤(重いときは false)
-    private static final boolean SHOW_RING = true;      // 頭上の青いリング
+    private static final boolean SHOW_RING = false;      // 頭上の青いリング
     // ---- 画面の文字(動画の「time folds / inward / perfect puppet」) ----
     private static final String[] TEXT_LINES = {"time folds", "inward", "perfect puppet"};
     private static final int[] TEXT_INDENT = {0, 2, 6};     // 行ごとの字下げ(文字数。動画から見積もり)
@@ -60,7 +60,7 @@ public class IllusionForm implements Listener, CommandExecutor {
     private static final double TEXT_CHAR_WIDTH = 0.13D;    // 1文字の幅(左揃えの計算用)
     private static final int TEXT_TICKS = 60;               // 文字を出している時間(3秒)
     // ---- 近くにいる人にだけ聞こえる曲(音符ブロックの音を、サーバー側から鳴らす) ----
-    private static final boolean MUSIC = true;
+    private static final boolean MUSIC = false;   // 曲は /illu に移したので、こちらの音符ブロックの曲は止めてある
     private static final double MUSIC_RADIUS = 24.0D;       // 曲が聞こえる範囲(自分の周り)
     private static final float MUSIC_VOLUME = 2.0F;         // 大きいほど遠くまで聞こえる
     private static final int MUSIC_STEP_TICKS = 5;          // 1音の長さ(5tick=0.25秒。小さいほど速い)
@@ -78,6 +78,7 @@ public class IllusionForm implements Listener, CommandExecutor {
             3, -1, -1, -1, 3, -1, -1, -1,
             7, -1, -1, -1, 7, -1, -1, -1
     };
+    private static final int UPDATE_TICKS = 3;             // 飾りを動かす間隔(tick)。大きいほど軽いが、動きが粗くなる
     private static final boolean TILT = true;           // 傾き(false なら、傾けずに回すだけ)
 
     /**
@@ -89,6 +90,7 @@ public class IllusionForm implements Listener, CommandExecutor {
     private static final double POSE_ROLL_SIGN = 1.0D;
 
     // ---- 胴体のハート(小さいブロック5×5個のドット絵) ----
+    private static final boolean SHOW_HEART = false;        // ハート(防具立てが16個増えるので、軽さ優先でオフ)
     private static final String[] HEART = {
             ".X.X.",
             "XXXXX",
@@ -206,13 +208,9 @@ public class IllusionForm implements Listener, CommandExecutor {
         b.add(new Body().checker(2, 2, 2).at(-1.5D, 1.3D, 0.2D)
                 .tilt(0.45D, 0.40D, 0.06D, 0.045D, 0.0D, 0.5D));
         // 小さめの市松模様の塊(右手前、低い位置)
-        b.add(new Body().checker(2, 1, 2).at(1.2D, 0.6D, 0.7D)
-                .tilt(0.35D, 0.50D, 0.05D, 0.07D, 1.7D, -0.4D));
         // 黒い板(縦に2個、大きく傾く)
         b.add(new Body().panel(2).at(1.3D, 1.7D, -0.7D)
                 .tilt(0.35D, 0.55D, 0.055D, 0.04D, 3.1D, 0.3D));
-        b.add(new Body().panel(2).at(0.2D, 1.5D, -1.4D)
-                .tilt(0.5D, 0.35D, 0.04D, 0.06D, 4.4D, -0.6D));
         // 頭上の冠(青いブロック1個)
         Body crown = new Body().at(0.0D, 3.0D, 0.0D)
                 .tilt(0.25D, 0.25D, 0.08D, 0.06D, 0.9D, 1.0D);
@@ -289,7 +287,7 @@ public class IllusionForm implements Listener, CommandExecutor {
             }
         }
         // 胴体のハート
-        for (int r = 0; r < HEART.length; r++) {
+        for (int r = 0; SHOW_HEART && r < HEART.length; r++) {
             for (int c = 0; c < HEART[r].length(); c++) {
                 if (HEART[r].charAt(c) != 'X') {
                     continue;
@@ -378,8 +376,9 @@ public class IllusionForm implements Listener, CommandExecutor {
         double bob = Math.sin(f.ticks * 0.12D) * BOB_HEIGHT;
         World w = base.getWorld();
 
+        boolean doMove = f.ticks % UPDATE_TICKS == 0;   // 飾りは、UPDATE_TICKS ごとにだけ動かす(軽くするため)
         int idx = 0;
-        for (Body body : f.bodies) {
+        for (Body body : doMove ? f.bodies : new ArrayList<Body>()) {
             // 塊の中心: 体のまわりを回る
             double[] center = rotYaw(new double[] {body.ox, body.oy, body.oz}, f.orbit);
             double cx = base.getX() + center[0];
@@ -423,7 +422,7 @@ public class IllusionForm implements Listener, CommandExecutor {
         double fz = Math.cos(yawP);
         double rx = -Math.cos(yawP);
         double rz = -Math.sin(yawP);
-        for (int i = 0; i < f.heart.size(); i++) {
+        for (int i = 0; doMove && i < f.heart.size(); i++) {
             double[] cell = f.heartCells.get(i);
             Location l = base.clone().add(
                     fx * HEART_DISTANCE + rx * cell[0],

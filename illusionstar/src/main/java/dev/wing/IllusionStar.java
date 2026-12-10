@@ -7,6 +7,7 @@ public class IllusionStar extends JavaPlugin {
 
     private ChessCharge chess;
     private IllusionForm form;
+    private PhantomSkill phantom;
 
     @Override
     public void onEnable() {
@@ -26,6 +27,14 @@ public class IllusionStar extends JavaPlugin {
         getCommand("illu").setExecutor(song);
         song.start();
 
+        GomuZero gomu = new GomuZero(this);
+        getCommand("gomu").setExecutor(gomu);
+        gomu.start();
+
+        phantom = new PhantomSkill(this);
+        getCommand("phantom").setExecutor(phantom);
+        phantom.start();
+
         getLogger().info("IllusionStar enabled");
     }
 
@@ -33,6 +42,9 @@ public class IllusionStar extends JavaPlugin {
     public void onDisable() {
         if (chess != null) {
             chess.cleanup();
+        }
+        if (phantom != null) {
+            phantom.cleanup();
         }
         if (form != null) {
             form.cleanup();
