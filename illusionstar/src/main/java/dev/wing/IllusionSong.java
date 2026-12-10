@@ -29,8 +29,8 @@ import java.util.UUID;
  *   15ブロックより遠い   … 流れない
  *
  * 流れている曲を途中で止める方法がない(Eaglercraftの古いクライアントには止める命令がない)ので、
- * 曲を約3秒の断片に切ってあり、断片が終わるたびに、そのときの距離に合う曲の、次の断片を流す。
- * 距離が変わってから曲が切り替わるまでに、最大で約3秒かかる。
+ * 曲を約5秒の断片に切ってあり、断片が終わるたびに、そのときの距離に合う曲の、次の断片を流す。
+ * 距離が変わってから曲が切り替わるまでに、最大で約5秒かかる。
  * 断片は、聞く人自身の位置で鳴らす(距離で小さくはならない。距離で決めるのは、どの曲かだけ)。
  *
  * 曲の音声は、リソースパック(IllusionSongPack)側にある。聞く人も同じパックを入れる必要がある。
@@ -43,8 +43,8 @@ public class IllusionSong implements Listener, CommandExecutor {
     private static final double FAR = 15.0D;     // この距離より近い → 曲1。これより遠いと流れない
 
     // 曲1〜3(配列の0〜2番目)ごとの、断片の数と、1断片の長さ(ミリ秒)。パックを作り直したら、合わせる。
-    private static final int[] CHUNKS = {4, 8, 8};
-    private static final long[] CHUNK_MS = {2958L, 3030L, 3042L};
+    private static final int[] CHUNKS = {2, 5, 5};
+    private static final long[] CHUNK_MS = {5916L, 4848L, 4867L};
 
     private static final float VOLUME = 1.0F;
 
