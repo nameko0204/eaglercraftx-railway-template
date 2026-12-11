@@ -215,7 +215,7 @@ public class PhantomSkill implements CommandExecutor, Listener {
                     if (tick % STAR_INTERVAL == 0) {
                         Location start = owner.getEyeLocation().add(
                                 (random.nextDouble() - 0.5) * 1.2, 1.0, (random.nextDouble() - 0.5) * 1.2);
-                        new Star(owner, start, hits).runTaskTimer(plugin, 0L, 1L);
+                        new Star(owner, start, hits, spawned == 0).runTaskTimer(plugin, 0L, 1L);
                         owner.getWorld().playSound(start, Sound.ENTITY_FIREWORK_TWINKLE, 0.6f, 1.5f);
                         spawned++;
                     }
@@ -364,8 +364,12 @@ public class PhantomSkill implements CommandExecutor, Listener {
         private Vector dir;
         private LivingEntity target;
         private int age = 0;
+        private final boolean first;       // 最初の1発は当たりやすい
+        private final int launchTicks;
 
-        Star(Player owner, Location start, Map<UUID, Integer> hits) {
+        Star(Player owner, Location start, Map<UUID, Integer> hits, boolean first) {
+            this.first = first;
+            this.launchTicks = first ? 3 : STAR_LAUNCH_TICKS;
             this.owner = owner;
             this.pos = start;
             this.hits = hits;
@@ -380,7 +384,7 @@ public class PhantomSkill implements CommandExecutor, Listener {
                 return;
             }
             World w = pos.getWorld();
-            if (age <= STAR_LAUNCH_TICKS) {
+            if (age <= launchTicks) {
                 pos.add(dir.clone().multiply(0.35));
                 draw(w);
                 return;
@@ -399,16 +403,19 @@ public class PhantomSkill implements CommandExecutor, Listener {
                 return;
             }
             aim.normalize();
-            double turn = Math.min(STAR_TURN_MAX, STAR_TURN_START + (age - STAR_LAUNCH_TICKS) * 0.002);
+            double turn = Math.min(STAR_TURN_MAX, STAR_TURN_START + (age - launchTicks) * 0.002);
+            if (first) {
+                turn = Math.min(0.5, turn * 3.5);   // 最初の球は強く追う
+            }
             Vector next = dir.clone().multiply(1.0 - turn).add(aim.multiply(turn));
             if (next.lengthSquared() < 1.0E-6) {
                 next = aim;
             }
             dir = next.normalize();
-            double speed = Math.min(STAR_SPEED_MAX, STAR_SPEED_START + (age - STAR_LAUNCH_TICKS) * 0.01);
+            double speed = Math.min(STAR_SPEED_MAX, STAR_SPEED_START + (age - launchTicks) * 0.01);
             pos.add(dir.clone().multiply(speed));
             draw(w);
-            if (pos.distance(center(target)) <= STAR_HIT_RADIUS) {
+            if (pos.distance(center(target)) <= (first ? 3.2 : STAR_HIT_RADIUS)) {
                 hit();
                 cancel();
             }
