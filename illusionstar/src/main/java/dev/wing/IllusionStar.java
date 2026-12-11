@@ -35,6 +35,10 @@ public class IllusionStar extends JavaPlugin {
         getCommand("phantom").setExecutor(phantom);
         phantom.start();
 
+        LotusSkill lotus = new LotusSkill(this);
+        getCommand("lotus").setExecutor(lotus);
+        lotus.start();
+
         getLogger().info("IllusionStar enabled");
     }
 

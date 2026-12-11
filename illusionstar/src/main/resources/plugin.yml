@@ -21,7 +21,13 @@ commands:
   phantom:
     description: Get the Phantom Mark item (stars+laser / landmine)
     usage: /phantom
+  lotus:
+    description: Get the Lotus item (admin only)
+    usage: /lotus
 permissions:
+  lotus.admin:
+    description: Allows using Lotus
+    default: op
   phantom.give:
     description: Allows /phantom
     default: op

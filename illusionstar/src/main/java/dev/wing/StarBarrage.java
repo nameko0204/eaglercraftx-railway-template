@@ -44,7 +44,7 @@ public class StarBarrage implements Listener, CommandExecutor {
     private static final double RANGE = 30.0D;         // 狙える距離
     private static final double DAMAGE = 2.0D;         // 1発のダメージ(2.0 = ハート1個)
     private static final double HIT_RADIUS = 1.5D;     // 当たり判定の半径
-    private static final int MAX_AGE = 100;            // 星の寿命(tick)
+    private static final int MAX_AGE = 200;            // 星の寿命(tick。200 = 10秒)
     private static final int LAUNCH_TICKS = 8;         // 上に昇って散る時間(追尾前)
     private static final double TURN_START = 0.03D;    // 追尾の曲がりやすさ(初期。弱体化済み)
     private static final double TURN_MAX = 0.06D;      // 追尾の曲がりやすさ(最大。小さいほど避けやすい)
