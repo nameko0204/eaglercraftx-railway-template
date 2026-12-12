@@ -64,14 +64,14 @@ public class LuminositySkill implements CommandExecutor, Listener {
             "ブラインディング・ウィットネス", "プリズム", "ライトスピード", "ブリリアンス", "アナイアレイト"};
     private static final long[] SKILL_CD_MS = {8000L, 12000L, 2500L, 15000L, 4000L};
 
-    private static final double CIRCLE_DAMAGE = 8.0, CIRCLE_RADIUS = 7.0;
-    private static final double PRISM_DAMAGE = 3.0, PRISM_RADIUS = 2.4;
-    private static final int PRISM_COUNT = 14;
-    private static final double BLINK_DISTANCE = 11.0, BLINK_DAMAGE = 4.0;
-    private static final double BRILLIANCE_DAMAGE = 14.0, BRILLIANCE_RADIUS = 5.5;
+    private static final double CIRCLE_DAMAGE = 8.0, CIRCLE_RADIUS = 14.0;
+    private static final double PRISM_DAMAGE = 3.0, PRISM_RADIUS = 4.0;
+    private static final int PRISM_COUNT = 26;
+    private static final double BLINK_DISTANCE = 20.0, BLINK_DAMAGE = 4.0;
+    private static final double BRILLIANCE_DAMAGE = 14.0, BRILLIANCE_RADIUS = 10.0;
     private static final double SLASH_DAMAGE = 5.0, SLASH_REACH = 6.0;
 
-    private static final String ITEM_NAME = ChatColor.YELLOW + "" + ChatColor.BOLD + "ルミノシティ";
+    private static final String ITEM_NAME = ChatColor.WHITE + "" + ChatColor.BOLD + "ルミノシティ";
 
     private static class State {
         long formUntil;
@@ -271,11 +271,11 @@ public class LuminositySkill implements CommandExecutor, Listener {
     // 色(白金色の光)
     // =====================================================
     private void gold(World w, Location l) {
-        w.spawnParticle(Particle.REDSTONE, l, 0, 1.0, 0.85, 0.3, 1.0);
+        w.spawnParticle(Particle.REDSTONE, l, 0, 0.82, 0.92, 1.0, 1.0);   // 白〜うっすら青白
     }
 
     private void white(World w, Location l) {
-        w.spawnParticle(Particle.REDSTONE, l, 0, 1.0, 1.0, 0.95, 1.0);
+        w.spawnParticle(Particle.REDSTONE, l, 0, 1.0, 1.0, 1.0, 1.0);
     }
 
     private void spark(World w, Location l, int n, double spread, double speed) {
@@ -335,7 +335,7 @@ public class LuminositySkill implements CommandExecutor, Listener {
         for (int side = -1; side <= 1; side += 2) {
             for (int i = 0; i < 4; i++) {
                 double phi = Math.toRadians(62 - i * 30) + flap;
-                double len = 2.0 - i * 0.2;
+                double len = 3.4 - i * 0.35;
                 Vector d = right.clone().multiply(side * Math.cos(phi))
                         .add(new Vector(0, Math.sin(phi), 0))
                         .subtract(f.clone().multiply(0.25)).normalize();
@@ -353,7 +353,7 @@ public class LuminositySkill implements CommandExecutor, Listener {
         Location halo = loc.clone().add(0, 2.45, 0);
         for (int i = 0; i < 12; i++) {
             double a = i * Math.PI * 2 / 12 + tick * 0.08;
-            Location l = halo.clone().add(Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62);
+            Location l = halo.clone().add(Math.cos(a) * 0.9, 0, Math.sin(a) * 0.9);
             if (i % 3 == 0) {
                 white(w, l);
             } else {
@@ -362,12 +362,12 @@ public class LuminositySkill implements CommandExecutor, Listener {
         }
         for (int i = 0; i < 4; i++) {
             double a = i * Math.PI / 2 - tick * 0.12;
-            for (double r = 0.15; r <= 0.45; r += 0.3) {
+            for (double r = 0.2; r <= 0.65; r += 0.225) {
                 gold(w, halo.clone().add(Math.cos(a) * r, 0, Math.sin(a) * r));
             }
         }
-        if (tick % 6 == 0) {
-            spark(w, loc.clone().add(0, 1.2, 0), 2, 0.6, 0.02);
+        if (tick % 3 == 0) {
+            spark(w, loc.clone().add(0, 1.2, 0), 4, 0.8, 0.03);
         }
     }
 
@@ -427,7 +427,7 @@ public class LuminositySkill implements CommandExecutor, Listener {
                 // 掴んだ瞬間
                 if (t == 27) {
                     Location hand = base.clone().add(0, 1.0, 0);
-                    spark(w, hand, 60, 0.7, 0.35);
+                    spark(w, hand, 120, 1.0, 0.5);
                     w.spawnParticle(Particle.CLOUD, hand, 20, 0.5, 0.6, 0.5, 0.15);
                     w.playSound(base, Sound.ENTITY_LIGHTNING_THUNDER, 1f, 1.6f);
                     w.playSound(base, Sound.ENTITY_FIREWORK_LARGE_BLAST, 1f, 0.8f);
@@ -436,7 +436,7 @@ public class LuminositySkill implements CommandExecutor, Listener {
                 }
                 // 衝撃波と光の柱
                 if (t >= 27 && t <= 40) {
-                    double r = (t - 27) * 0.75;
+                    double r = (t - 27) * 1.3;
                     for (int i = 0; i < 28; i++) {
                         double a = i * Math.PI * 2 / 28;
                         Location l = base.clone().add(Math.cos(a) * r, 0.12, Math.sin(a) * r);
@@ -447,7 +447,7 @@ public class LuminositySkill implements CommandExecutor, Listener {
                         }
                     }
                     if (t <= 34) {
-                        for (double y = 0; y <= 20; y += 1.0) {
+                        for (double y = 0; y <= 40; y += 1.0) {
                             white(w, base.clone().add(0, y, 0));
                             if (((int) y) % 2 == 0) {
                                 gold(w, base.clone().add(0.3, y, 0.3));
@@ -518,16 +518,16 @@ public class LuminositySkill implements CommandExecutor, Listener {
 
             @Override
             public void run() {
-                if (!owner.isOnline() || t > 10) {
+                if (!owner.isOnline() || t > 12) {
                     cancel();
                     return;
                 }
                 World w = c.getWorld();
-                double r = 1.0 + t * (CIRCLE_RADIUS - 1.0) / 10.0;
-                double[] heights = {0.25, 1.1};
+                double r = 1.0 + Math.min(t, 10) * (CIRCLE_RADIUS - 1.0) / 10.0;
+                double[] heights = {0.25, 1.1, 2.0};
                 for (int hI = 0; hI < heights.length; hI++) {
-                    for (int i = 0; i < 20; i++) {
-                        double a = i * Math.PI * 2 / 20 + hI * 0.15;
+                    for (int i = 0; i < 36; i++) {
+                        double a = i * Math.PI * 2 / 36 + hI * 0.15;
                         Location l = c.clone().add(Math.cos(a) * r, heights[hI], Math.sin(a) * r);
                         if (i % 2 == 0) {
                             white(w, l);
@@ -551,8 +551,15 @@ public class LuminositySkill implements CommandExecutor, Listener {
                         }
                     }
                 }
+                spark(w, c.clone().add(Math.cos(lead) * r, 0.9, Math.sin(lead) * r), 6, 0.5, 0.15);
                 if (t == 10) {
-                    spark(w, c.clone().add(0, 0.8, 0), 50, 2.5, 0.2);
+                    spark(w, c.clone().add(0, 0.8, 0), 120, 5.0, 0.35);
+                    for (int k = 0; k < 4; k++) {
+                        double aa = random.nextDouble() * Math.PI * 2;
+                        double dd = 3 + random.nextDouble() * (CIRCLE_RADIUS - 4);
+                        w.strikeLightningEffect(c.clone().add(Math.cos(aa) * dd, 0, Math.sin(aa) * dd));
+                    }
+                    w.playSound(c, Sound.ENTITY_LIGHTNING_THUNDER, 1f, 1.5f);
                 }
                 t++;
             }
@@ -563,7 +570,7 @@ public class LuminositySkill implements CommandExecutor, Listener {
     // 技2: プリズム(光の雨)
     // =====================================================
     private static final double[][] PRISM_COLORS = {
-            {1.0, 0.3, 0.3}, {1.0, 0.8, 0.2}, {0.4, 1.0, 0.4}, {0.3, 0.9, 1.0}, {0.5, 0.5, 1.0}, {1.0, 0.5, 1.0}};
+            {1.0, 0.85, 0.85}, {1.0, 1.0, 0.85}, {0.85, 1.0, 0.85}, {0.85, 1.0, 1.0}, {0.85, 0.85, 1.0}, {1.0, 0.9, 1.0}};
 
     private void skillPrism(final Player owner) {
         owner.getWorld().playSound(owner.getLocation(), Sound.BLOCK_NOTE_CHIME, 1f, 2f);
@@ -576,14 +583,14 @@ public class LuminositySkill implements CommandExecutor, Listener {
                     cancel();
                     return;
                 }
-                for (int n = 0; n < 2 && spawned < PRISM_COUNT; n++) {
+                for (int n = 0; n < 3 && spawned < PRISM_COUNT; n++) {
                     Location target;
-                    List<LivingEntity> near = enemiesNear(owner, owner.getLocation(), 13);
+                    List<LivingEntity> near = enemiesNear(owner, owner.getLocation(), 22);
                     if (!near.isEmpty() && random.nextInt(3) != 0) {
                         target = near.get(random.nextInt(near.size())).getLocation();
                     } else {
                         double a = random.nextDouble() * Math.PI * 2;
-                        double d = 2 + random.nextDouble() * 6;
+                        double d = 3 + random.nextDouble() * 13;
                         target = owner.getLocation().add(Math.cos(a) * d, 0, Math.sin(a) * d);
                     }
                     fallPrism(owner, target.clone(), spawned);
@@ -607,12 +614,15 @@ public class LuminositySkill implements CommandExecutor, Listener {
                     for (LivingEntity e : enemiesNear(owner, ground, PRISM_RADIUS)) {
                         hurt(owner, e, PRISM_DAMAGE);
                     }
-                    for (int i = 0; i < 14; i++) {
-                        double a = i * Math.PI * 2 / 14;
+                    for (int i = 0; i < 20; i++) {
+                        double a = i * Math.PI * 2 / 20;
                         w.spawnParticle(Particle.REDSTONE, ground.clone().add(Math.cos(a) * PRISM_RADIUS * 0.8, 0.15,
                                 Math.sin(a) * PRISM_RADIUS * 0.8), 0, col[0], col[1], col[2], 1.0);
                     }
-                    spark(w, ground.clone().add(0, 0.5, 0), 12, 0.4, 0.2);
+                    spark(w, ground.clone().add(0, 0.5, 0), 30, 0.8, 0.3);
+                    for (double yy = 0; yy <= 8; yy += 1.0) {
+                        white(w, ground.clone().add(0, yy, 0));
+                    }
                     w.playSound(ground, Sound.BLOCK_GLASS_BREAK, 0.8f, 1.6f);
                     cancel();
                     return;
@@ -675,17 +685,17 @@ public class LuminositySkill implements CommandExecutor, Listener {
             gold(w, l.clone().add(0, -0.5, 0));
             if (((int) (d * 2)) % 4 == 0) {
                 spark(w, l, 2, 0.15, 0.03);
-                for (LivingEntity e : enemiesNear(owner, l, 1.6)) {
+                for (LivingEntity e : enemiesNear(owner, l, 2.8)) {
                     if (hit.add(e)) {
                         hurt(owner, e, BLINK_DAMAGE);
                     }
                 }
             }
         }
-        burst(start.clone().add(0, 1, 0), 24);
+        burst(start.clone().add(0, 1, 0), 60);
         w.playSound(start, Sound.ENTITY_ENDERMEN_TELEPORT, 1f, 2f);
         owner.teleport(last);
-        burst(last.clone().add(0, 1, 0), 30);
+        burst(last.clone().add(0, 1, 0), 80);
         for (int i = 0; i < 16; i++) {
             double a = i * Math.PI * 2 / 16;
             white(w, last.clone().add(Math.cos(a) * 1.2, 0.2, Math.sin(a) * 1.2));
@@ -699,7 +709,7 @@ public class LuminositySkill implements CommandExecutor, Listener {
     private void skillBrilliance(final Player owner) {
         final Vector f = flat(owner);
         final Vector right = new Vector(-f.getZ(), 0, f.getX());
-        final Location impact = owner.getLocation().clone().add(f.clone().multiply(5.0));
+        final Location impact = owner.getLocation().clone().add(f.clone().multiply(8.0));
         impact.setYaw(owner.getLocation().getYaw());
         owner.getWorld().playSound(owner.getLocation(), Sound.ENTITY_ENDERDRAGON_GROWL, 0.8f, 1.8f);
 
@@ -708,7 +718,7 @@ public class LuminositySkill implements CommandExecutor, Listener {
 
             @Override
             public void run() {
-                if (!owner.isOnline() || owner.isDead() || t > 30) {
+                if (!owner.isOnline() || owner.isDead() || t > 38) {
                     cancel();
                     return;
                 }
@@ -737,7 +747,11 @@ public class LuminositySkill implements CommandExecutor, Listener {
                         e.setVelocity(new Vector(0, 0.9, 0));
                     }
                     w.strikeLightningEffect(impact);
-                    spark(w, impact.clone().add(0, 0.8, 0), 70, 1.2, 0.4);
+                    spark(w, impact.clone().add(0, 0.8, 0), 160, 3.0, 0.5);
+                    for (int k = 0; k < 3; k++) {
+                        double aa = random.nextDouble() * Math.PI * 2;
+                        w.strikeLightningEffect(impact.clone().add(Math.cos(aa) * 5, 0, Math.sin(aa) * 5));
+                    }
                     w.spawnParticle(Particle.CLOUD, impact.clone().add(0, 0.5, 0), 25, 1.0, 0.4, 1.0, 0.12);
                     w.playSound(impact, Sound.ENTITY_GENERIC_EXPLODE, 1f, 1.4f);
                     w.playSound(impact, Sound.ENTITY_LIGHTNING_THUNDER, 1f, 1.8f);
@@ -745,19 +759,19 @@ public class LuminositySkill implements CommandExecutor, Listener {
                 }
                 if (t >= 15) {
                     // 光の柱(高さ22)
-                    if (t <= 24) {
-                        for (double y = 0; y <= 22; y += 1.0) {
+                    if (t <= 28) {
+                        for (double y = 0; y <= 45; y += 1.0) {
                             white(w, impact.clone().add(0, y, 0));
                             for (int i = 0; i < 4; i++) {
                                 double a = i * Math.PI / 2 + t * 0.5 + y * 0.3;
-                                gold(w, impact.clone().add(Math.cos(a) * 1.3, y, Math.sin(a) * 1.3));
+                                gold(w, impact.clone().add(Math.cos(a) * 2.2, y, Math.sin(a) * 2.2));
                             }
                         }
                     }
                     // 広がる衝撃波
-                    double r = (t - 15) * 0.55;
-                    for (int i = 0; i < 24; i++) {
-                        double a = i * Math.PI * 2 / 24;
+                    double r = (t - 15) * 0.95;
+                    for (int i = 0; i < 40; i++) {
+                        double a = i * Math.PI * 2 / 40;
                         Location l = impact.clone().add(Math.cos(a) * r, 0.12, Math.sin(a) * r);
                         if (i % 2 == 0) {
                             white(w, l);
@@ -802,12 +816,12 @@ public class LuminositySkill implements CommandExecutor, Listener {
                     return;
                 }
                 World w = owner.getWorld();
-                Location c = owner.getLocation().add(fwd.clone().multiply(2.6)).add(0, 1.2, 0);
+                Location c = owner.getLocation().add(fwd.clone().multiply(4.5)).add(0, 1.4, 0);
                 // 交差する2本の大きな剣筋(2回目は少し傾ける)
                 double tilt = n == 0 ? 0.0 : 0.5;
                 for (int s = 0; s < 2; s++) {
                     double dir = s == 0 ? 1.0 : -1.0;
-                    for (double u = -3.2; u <= 3.2; u += 0.3) {
+                    for (double u = -6.0; u <= 6.0; u += 0.4) {
                         Vector off = right.clone().multiply(u * dir * Math.cos(tilt))
                                 .add(new Vector(0, u * 0.62 * (1 + tilt * 0.3), 0));
                         Location l = c.clone().add(off);
@@ -818,8 +832,8 @@ public class LuminositySkill implements CommandExecutor, Listener {
                         }
                     }
                 }
-                spark(w, c, 24, 0.9, 0.3);
-                for (LivingEntity e : enemiesNear(owner, c, 3.6)) {
+                spark(w, c, 70, 2.5, 0.4);
+                for (LivingEntity e : enemiesNear(owner, c, 7.5)) {
                     hurt(owner, e, SLASH_DAMAGE);
                     e.setVelocity(fwd.clone().multiply(0.9).setY(0.25));
                 }
