@@ -8,7 +8,6 @@ public class IllusionStar extends JavaPlugin {
     private ChessCharge chess;
     private IllusionForm form;
     private PhantomSkill phantom;
-    private LuminositySkill luminosity;
 
     @Override
     public void onEnable() {
@@ -40,9 +39,9 @@ public class IllusionStar extends JavaPlugin {
         getCommand("lotus").setExecutor(lotus);
         lotus.start();
 
-        luminosity = new LuminositySkill(this);
-        getCommand("luminosity").setExecutor(luminosity);
-        luminosity.start();
+        LuminositySkill lumi = new LuminositySkill(this);
+        getCommand("luminosity").setExecutor(lumi);
+        lumi.start();
 
         getLogger().info("IllusionStar enabled");
     }
@@ -51,9 +50,6 @@ public class IllusionStar extends JavaPlugin {
     public void onDisable() {
         if (chess != null) {
             chess.cleanup();
-        }
-        if (luminosity != null) {
-            luminosity.cleanup();
         }
         if (phantom != null) {
             phantom.cleanup();
