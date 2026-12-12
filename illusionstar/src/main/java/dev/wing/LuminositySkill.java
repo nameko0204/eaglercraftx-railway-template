@@ -52,8 +52,8 @@ import java.util.UUID;
  * 技(元のキー → こちらの操作):
  *   [E] Annihilate        → 右クリック
  *   [R] Brilliance        → スニーク + 右クリック
- *   [F] Blinding Witness  → 手持ち交換キー(F)
- *   [T] Prism             → スニーク + 手持ち交換キー(F)
+ *   [F] Blinding Witness  → 左クリック (F キーでも可。1.8系クライアントには F が無い)
+ *   [T] Prism             → スニーク + 左クリック
  *   [Q] Lightspeed        → ドロップキー(Q)
  *   (キーが使えない環境向けに /luminosity use <技名> でも発動可)
  */
@@ -182,7 +182,8 @@ public class LuminositySkill implements CommandExecutor, Listener {
         m.setLore(Arrays.asList(
                 ChatColor.GRAY + "The Absolute Radiance",
                 ChatColor.GRAY + "右クリック: Annihilate    スニーク+右クリック: Brilliance",
-                ChatColor.GRAY + "Fキー: Blinding Witness   スニーク+Fキー: Prism",
+                ChatColor.GRAY + "左クリック(またはF): Blinding Witness",
+                ChatColor.GRAY + "スニーク+左クリック(またはF): Prism",
                 ChatColor.GRAY + "Qキー: Lightspeed"));
         m.addEnchant(Enchantment.DURABILITY, 1, true);
         m.addItemFlags(ItemFlag.HIDE_ENCHANTS);
@@ -201,7 +202,10 @@ public class LuminositySkill implements CommandExecutor, Listener {
 
     @EventHandler
     public void onInteract(PlayerInteractEvent e) {
-        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) {
+        Action act = e.getAction();
+        boolean right = act == Action.RIGHT_CLICK_AIR || act == Action.RIGHT_CLICK_BLOCK;
+        boolean left = act == Action.LEFT_CLICK_AIR || act == Action.LEFT_CLICK_BLOCK;
+        if (!right && !left) {
             return;
         }
         if (e.getHand() != EquipmentSlot.HAND) {
@@ -212,7 +216,12 @@ public class LuminositySkill implements CommandExecutor, Listener {
             return;
         }
         e.setCancelled(true);
-        cast(p, p.isSneaking() ? "brilliance" : "annihilate");
+        // 1.8 系クライアント(Eaglercraft)には F キーが無いので、左クリックにも割り当てる
+        if (right) {
+            cast(p, p.isSneaking() ? "brilliance" : "annihilate");
+        } else {
+            cast(p, p.isSneaking() ? "prism" : "witness");
+        }
     }
 
     @EventHandler
@@ -346,25 +355,33 @@ public class LuminositySkill implements CommandExecutor, Listener {
 
         // --- 背後の光の翼(8枚)・光の輪・核 ---
         Vector center = base.clone().add(new Vector(0, 1.35, 0)).add(b.clone().multiply(0.75));
-        if (frame % 2 == 0) {
-            // 大4枚 = X字(斜め) / 小4枚 = +字
+        {
+            // 大4枚 = X字(斜め) / 小4枚 = +字。それぞれ3枚の羽根を扇状に重ねる
             for (int i = 0; i < 8; i++) {
                 boolean large = i < 4;
-                double ang = large ? Math.toRadians(45 + 90 * i) : Math.toRadians(90 * (i - 4));
+                double ang0 = large ? Math.toRadians(45 + 90 * i) : Math.toRadians(90 * (i - 4));
                 double from = large ? 0.55 : 0.45;
-                double len = large ? 1.9 + 0.7 * breathe : 1.15 + 0.4 * (1 - breathe);
-                Vector dir = up.clone().multiply(Math.cos(ang)).add(r.clone().multiply(Math.sin(ang)));
-                // 開閉に合わせて少し後ろにも動く
+                double baseLen = large ? 2.3 + 0.9 * breathe : 1.4 + 0.5 * (1 - breathe);
                 Vector origin = center.clone().add(b.clone().multiply(0.12 * breathe));
-                Vector a0 = origin.clone().add(dir.clone().multiply(from));
-                Vector a1 = origin.clone().add(dir.clone().multiply(from + len));
-                line(w, a0, a1, 0.32, 0.95, 0.97, 1.0);
-                spark(w, Particle.END_ROD, a1, 1, 0, 0);            // 切っ先
-                // 刃の幅(横に少しずらしたもう一本)
-                Vector side = b.clone().multiply(0.1);
-                line(w, a0.clone().add(side), a1.clone().add(side), 0.5, 0.6, 0.8, 1.0);
+                for (int fth = -1; fth <= 1; fth++) {
+                    double ang = ang0 + fth * Math.toRadians(large ? 9 : 12);
+                    double len = fth == 0 ? baseLen : baseLen * 0.72;
+                    Vector dir = up.clone().multiply(Math.cos(ang)).add(r.clone().multiply(Math.sin(ang)));
+                    Vector a0 = origin.clone().add(dir.clone().multiply(from));
+                    Vector a1 = origin.clone().add(dir.clone().multiply(from + len));
+                    line(w, a0, a1, 0.3, fth == 0 ? 1.0 : 0.7, fth == 0 ? 1.0 : 0.88, 1.0);
+                    if (fth == 0) {
+                        spark(w, Particle.END_ROD, a1, 1, 0, 0);
+                    }
+                }
+                // 付け根の輝き
+                if (frame % 4 == 0) {
+                    spark(w, Particle.FIREWORKS_SPARK, origin.clone().add(up.clone().multiply(Math.cos(ang0) * from))
+                            .add(r.clone().multiply(Math.sin(ang0) * from)), 1, 0.03, 0.02);
+                }
             }
-        } else {
+        }
+        {
             // 束ねる光の輪(ビームのリング)と内側のSolの紋章風の輪
             ring(w, center, up, r, 1.05, 16, t * 0.05, 1.0, 1.0, 1.0);
             ring(w, center, up, r, 0.42, 8, -t * 0.09, 1.0, 0.85, 0.4);
@@ -395,6 +412,24 @@ public class LuminositySkill implements CommandExecutor, Listener {
             ring(w, g, gx, gz, 1.45, 18, -t * 0.03, 1.0, 1.0, 1.0);
             hexagram(w, g, gx, gz, 1.45, t * 0.03, 0.75, 0.9, 1.0);
             w.spawnParticle(Particle.SPELL_INSTANT, g.getX(), g.getY() + 0.1, g.getZ(), 4, 0.5, 0.05, 0.5, 0);
+        }
+
+        // --- 頭上の天使の輪(金) ---
+        ring(w, base.clone().add(new Vector(0, 2.45, 0)), new Vector(1, 0, 0), new Vector(0, 0, 1), 0.38, 10, t * 0.08, 1.0, 0.85, 0.35);
+
+        // --- 周回する光の剣(3本) ---
+        for (int k = 0; k < 3; k++) {
+            double a = t * 0.12 + k * Math.PI * 2 / 3;
+            Vector c = base.clone().add(new Vector(Math.cos(a) * 1.25, 1.0 + 0.25 * Math.sin(t * 0.1 + k), Math.sin(a) * 1.25));
+            line(w, c.clone().add(new Vector(0, -0.45, 0)), c.clone().add(new Vector(0, 0.45, 0)), 0.15, 1.0, 1.0, 1.0);
+            spark(w, Particle.END_ROD, c.clone().add(new Vector(0, -0.5, 0)), 1, 0, 0);
+        }
+
+        // --- 数秒ごとに広がる衝撃の輪 ---
+        long pulse = frame % 28;
+        if (pulse < 8) {
+            ring(w, base.clone().add(new Vector(0, 0.12, 0)), new Vector(1, 0, 0), new Vector(0, 0, 1),
+                    1.0 + pulse * 0.45, 28, 0, 0.8, 0.93, 1.0);
         }
 
         // --- 立ちのぼる光の粒 ---
@@ -545,7 +580,7 @@ public class LuminositySkill implements CommandExecutor, Listener {
                     spark(w, Particle.END_ROD, base.clone().add(new Vector(0, 1.2, 0)), 200, 0.4, 0.5);
                     spark(w, Particle.FIREWORKS_SPARK, base.clone().add(new Vector(0, 1.2, 0)), 80, 0.4, 0.4);
                     p.sendMessage(ChatColor.WHITE + "" + ChatColor.BOLD + "Luminosity - The Absolute Radiance -");
-                    p.sendMessage(ChatColor.GRAY + "右クリック Annihilate / Shift+右クリック Brilliance / F Blinding Witness / Shift+F Prism / Q Lightspeed");
+                    p.sendMessage(ChatColor.GRAY + "右クリック Annihilate / Shift+右クリック Brilliance / 左クリック Blinding Witness / Shift+左クリック Prism / Q Lightspeed");
                     if (full) {
                         plugin.getServer().broadcastMessage(ChatColor.AQUA + "[Global]: " + ChatColor.WHITE
                                 + "The Blinding Light has devoured " + ChatColor.AQUA + p.getName());

@@ -1,6 +1,6 @@
 name: IllusionStar
 main: dev.wing.IllusionStar
-version: 1.4.0
+version: 1.4.1
 description: Illusionary-style abilities - homing blue stars, a chess pawn charge, an illusion form and a song.
 commands:
   star:
