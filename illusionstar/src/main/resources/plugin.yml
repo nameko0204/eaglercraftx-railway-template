@@ -1,6 +1,6 @@
 name: IllusionStar
 main: dev.wing.IllusionStar
-version: 1.3.0
+version: 1.4.0
 description: Illusionary-style abilities - homing blue stars, a chess pawn charge, an illusion form and a song.
 commands:
   star:
@@ -24,7 +24,14 @@ commands:
   lotus:
     description: Get the Lotus item (admin only)
     usage: /lotus
+  luminosity:
+    description: Equip the Luminosity aura (Sol's RNG)
+    usage: /luminosity [off|quick|give|use <skill>]
+    aliases: [lumi]
 permissions:
+  luminosity.use:
+    description: Allows /luminosity
+    default: op
   lotus.admin:
     description: Allows using Lotus
     default: op
