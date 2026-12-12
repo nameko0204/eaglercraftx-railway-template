@@ -25,12 +25,12 @@ commands:
     description: Get the Lotus item (admin only)
     usage: /lotus
   luminosity:
-    description: Equip the Luminosity aura (Sol's RNG)
-    usage: /luminosity [off|quick|give|use <skill>]
+    description: Get the Luminosity sword
+    usage: /luminosity
     aliases: [lumi]
 permissions:
   luminosity.use:
-    description: Allows /luminosity
+    description: Allows using Luminosity
     default: op
   lotus.admin:
     description: Allows using Lotus
