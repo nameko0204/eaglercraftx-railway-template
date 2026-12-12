@@ -1,6 +1,6 @@
 name: IllusionStar
 main: dev.wing.IllusionStar
-version: 1.4.1
+version: 1.3.0
 description: Illusionary-style abilities - homing blue stars, a chess pawn charge, an illusion form and a song.
 commands:
   star:
@@ -27,7 +27,6 @@ commands:
   luminosity:
     description: Get the Luminosity sword
     usage: /luminosity
-    aliases: [lumi]
 permissions:
   luminosity.use:
     description: Allows using Luminosity
